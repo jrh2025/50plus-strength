@@ -777,12 +777,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
               <section className="space-y-3">
                 <div className="flex items-center justify-between px-1 gap-2">
-                  <h3 className="text-lg font-bold text-[#242926]">
+                  <h3 className="text-lg font-bold text-[#242926] min-w-0">
                     {t("today_exercises_title", {
                       n: localizedPlan.items.length,
                     })}
                   </h3>
-                  <span className="text-sm font-medium text-[#555E58] shrink-0">
+                  <span className="text-sm font-medium text-[#555E58] shrink-0 whitespace-nowrap">
                     {localizedPlan.mode === "circuit"
                       ? t("mode_circuit", { n: localizedPlan.circuit_rounds })
                       : t("mode_sets")}
@@ -797,7 +797,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   return (
                     <article
                       key={`${item.original_exercise_id}_${idx}`}
-                      className="rounded-3xl bg-white p-3.5 border border-[#E2DAC8] shadow-sm space-y-3"
+                      className="rounded-3xl bg-white p-3.5 border border-[#E2DAC8] shadow-sm space-y-3 overflow-hidden"
                     >
                       <div className="flex items-center gap-3.5">
                         {ex.image_path ? (
@@ -857,47 +857,53 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F3EFE4]">
-                        <span className="text-xs text-[#555E58]">
+                      <div className="pt-2 border-t border-[#F3EFE4] space-y-2">
+                        <p className="text-xs text-[#555E58] leading-relaxed">
                           {t("breathing_prefix")}
                           {ex.breathing_cue_zh}
-                        </span>
-                        <div className="flex gap-2 shrink-0">
-                          {ex.downgrade_to_id && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOverrideExercise(
-                                  item.original_exercise_id,
-                                  ex.downgrade_to_id!
-                                )
-                              }
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#E3EEE8] px-3 py-1.5 text-xs font-bold text-[#27493C]"
-                            >
-                              <ArrowDownCircle className="w-4 h-4 shrink-0" />
-                              {t("btn_downgrade_to", {
-                                name: findExerciseName(ex.downgrade_to_id),
-                              })}
-                            </button>
-                          )}
-                          {ex.upgrade_to_id && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOverrideExercise(
-                                  item.original_exercise_id,
-                                  ex.upgrade_to_id!
-                                )
-                              }
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#F7E5DE] px-3 py-1.5 text-xs font-bold text-[#943E22]"
-                            >
-                              <ArrowUpCircle className="w-4 h-4 shrink-0" />
-                              {t("btn_upgrade_to", {
-                                name: findExerciseName(ex.upgrade_to_id),
-                              })}
-                            </button>
-                          )}
-                        </div>
+                        </p>
+                        {(ex.downgrade_to_id || ex.upgrade_to_id) && (
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {ex.downgrade_to_id && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOverrideExercise(
+                                    item.original_exercise_id,
+                                    ex.downgrade_to_id!
+                                  )
+                                }
+                                className="inline-flex max-w-full items-center gap-1 rounded-xl bg-[#E3EEE8] px-3 py-1.5 text-xs font-bold text-[#27493C]"
+                              >
+                                <ArrowDownCircle className="w-4 h-4 shrink-0" />
+                                <span className="truncate">
+                                  {t("btn_downgrade_to", {
+                                    name: findExerciseName(ex.downgrade_to_id),
+                                  })}
+                                </span>
+                              </button>
+                            )}
+                            {ex.upgrade_to_id && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOverrideExercise(
+                                    item.original_exercise_id,
+                                    ex.upgrade_to_id!
+                                  )
+                                }
+                                className="inline-flex max-w-full items-center gap-1 rounded-xl bg-[#F7E5DE] px-3 py-1.5 text-xs font-bold text-[#943E22]"
+                              >
+                                <ArrowUpCircle className="w-4 h-4 shrink-0" />
+                                <span className="truncate">
+                                  {t("btn_upgrade_to", {
+                                    name: findExerciseName(ex.upgrade_to_id),
+                                  })}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
