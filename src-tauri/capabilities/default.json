@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "50+ 居家徒手肌力訓練預設視窗權限",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

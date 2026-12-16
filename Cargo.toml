@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "crates/workout-core",
+    "crates/workout-wasm",
+]
+exclude = ["src-tauri"]
+resolver = "2"

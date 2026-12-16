@@ -1,0 +1,9 @@
+[package]
+name = "workout-core"
+version = "0.1.0"
+edition = "2021"
+description = "50+ 居家徒手肌力訓練純 Rust 核心領域引擎（支援 WASM 與未來原生編譯）"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

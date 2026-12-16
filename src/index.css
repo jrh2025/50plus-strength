@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --bg-warm: #FAF7F0;
+  --surface-card: #FFFFFF;
+  --surface-soft: #F3EFE4;
+  --ink-primary: #242926;
+  --ink-muted: #555E58;
+  --sage-primary: #3D6B59;
+  --sage-soft: #E3EEE8;
+  --terracotta-primary: #B85A3A;
+  --terracotta-soft: #F7E5DE;
+  --border-warm: #E2DAC8;
+}
+
+html {
+  font-size: 16px;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-warm);
+  color: var(--ink-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-font-scale="normal"] {
+  font-size: 15.5px;
+}
+
+html[data-font-scale="large"] {
+  font-size: 17.5px;
+}
+
+html[data-font-scale="xlarge"] {
+  font-size: 19.5px;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-warm);
+  color: var(--ink-primary);
+  overscroll-behavior-y: contain;
+}
+
+/* 動態呼吸圓環動畫 */
+@keyframes breatheExpand {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-breathe {
+  animation: breatheExpand 4s ease-in-out infinite;
+}
+
+/* 樂齡觸控按鈕基礎保障 */
+.btn-senior {
+  min-height: 52px;
+}

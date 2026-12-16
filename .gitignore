@@ -1,0 +1,20 @@
+# Dependencies & frontend build artifacts
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Rust & WASM build outputs (rebuilt via cargo / npm run build:wasm)
+target/
+src-tauri/target/
+src/wasm-pkg/
+
+# Android Gradle & NDK build caches
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/build/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/app/src/main/jniLibs/
+*.idsig
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
