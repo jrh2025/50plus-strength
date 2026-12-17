@@ -19,6 +19,7 @@ import {
   type WorkoutLog,
 } from "../core/types";
 import { shareOrDownloadCard } from "../services/shareCard";
+import { BUILTIN_MUSIC_TRACKS } from "../core/builtinMusic";
 import { localizeDayPlan, useI18n } from "../i18n";
 
 interface PostWorkoutModalProps {
@@ -55,8 +56,18 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
   );
   const [rpe, setRpe] = useState<RpeFeeling>("just_right");
   const [songTitle, setSongTitle] = useState<string>(
-    activeSongTitle || preferences.favorite_songs[0] || ""
+    activeSongTitle ||
+      preferences.favorite_songs[0] ||
+      BUILTIN_MUSIC_TRACKS[0]?.title ||
+      ""
   );
+  const quickPickSongs = React.useMemo(() => {
+    const merged = [
+      ...BUILTIN_MUSIC_TRACKS.map((tr) => tr.title),
+      ...preferences.favorite_songs,
+    ];
+    return Array.from(new Set(merged));
+  }, [preferences.favorite_songs]);
   const [notes, setNotes] = useState("");
   const [selectedJoints, setSelectedJoints] =
     useState<JointArea[]>(reportedJoints);
@@ -255,9 +266,9 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                 placeholder={t("post_song_ph")}
                 className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-3 text-base"
               />
-              {preferences.favorite_songs.length > 0 && (
+              {quickPickSongs.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {preferences.favorite_songs.map((song) => (
+                  {quickPickSongs.map((song) => (
                     <button
                       key={song}
                       type="button"

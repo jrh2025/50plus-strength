@@ -87,6 +87,12 @@ class MetronomeAudioService {
     }
   }
 
+  /** 暖身與緩和階段溫和節拍提示音 */
+  playGentlePulse(enabled: boolean, accent = false): void {
+    if (!enabled) return;
+    this.playTone(accent ? 440 : 330, 0.09, accent ? 0.16 : 0.11, 0, "sine");
+  }
+
   /** 每一下動作起始輕拍 */
   playBeat(enabled: boolean): void {
     if (!enabled) return;

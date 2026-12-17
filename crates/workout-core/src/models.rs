@@ -389,14 +389,9 @@ impl Default for UserPreferences {
             voice_enabled: true,
             voice_rate: 0.95,
             metronome_enabled: true,
-            favorite_songs: vec![
-                "甜蜜蜜".to_string(),
-                "望春風".to_string(),
-                "月亮代表我的心".to_string(),
-                "快樂頌（輕快演奏版）".to_string(),
-            ],
+            favorite_songs: vec![],
             linked_tracks: vec![],
-            active_music_id: None,
+            active_music_id: Some("builtin_standing_tall".to_string()),
             language: default_language(),
             custom_day_map: None,
         }

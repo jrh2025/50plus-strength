@@ -15,7 +15,7 @@ export interface TierMetadata {
 export interface LinkedMusicTrack {
   id: string;
   title: string;
-  source_type: "android_uri" | "web_blob" | "external";
+  source_type: "builtin" | "android_uri" | "web_blob" | "external";
   uri_or_key: string;
 }
 
@@ -283,14 +283,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   voice_enabled: true,
   voice_rate: 0.95,
   metronome_enabled: true,
-  favorite_songs: [
-    "甜蜜蜜",
-    "望春風",
-    "月亮代表我的心",
-    "快樂頌（輕快演奏版）",
-  ],
+  favorite_songs: [],
   linked_tracks: [],
-  active_music_id: null,
+  active_music_id: "builtin_standing_tall",
   language: "zh-TW",
   custom_day_map: null,
 };

@@ -6,6 +6,7 @@ import {
   type UserPreferences,
   type WorkoutLog,
 } from "../core/types";
+import { BUILTIN_MUSIC_TRACKS, LEGACY_DEFAULT_SONGS } from "../core/builtinMusic";
 import type { StorageAdapter } from "./adapter";
 
 interface Strength50PlusDB extends DBSchema {
@@ -87,7 +88,16 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
     if (!saved) {
       return { ...DEFAULT_PREFERENCES };
     }
-    return { ...DEFAULT_PREFERENCES, ...saved };
+    const cleanedFavorites = (saved.favorite_songs ?? []).filter(
+      (s) => !LEGACY_DEFAULT_SONGS.has(s)
+    );
+    return {
+      ...DEFAULT_PREFERENCES,
+      ...saved,
+      favorite_songs: cleanedFavorites,
+      active_music_id:
+        saved.active_music_id ?? BUILTIN_MUSIC_TRACKS[0]?.id ?? null,
+    };
   }
 
   async savePreferences(prefs: UserPreferences): Promise<void> {

@@ -26,6 +26,7 @@ import {
   type WorkoutLog,
 } from "../core/types";
 import { metronomeAudio } from "../services/metronomeAudio";
+import { BUILTIN_MUSIC_TRACKS } from "../core/builtinMusic";
 import { musicPlayer, type MusicPlayerState } from "../services/musicPlayer";
 import { AnimatedExerciseVisual } from "./AnimatedExerciseVisual";
 import {
@@ -112,11 +113,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
   );
   useEffect(() => musicPlayer.subscribe(setMusicState), []);
 
+  const allPlayableTracks = useMemo(
+    () => [...BUILTIN_MUSIC_TRACKS, ...preferences.linked_tracks],
+    [preferences.linked_tracks]
+  );
+
   const activeLinkedTrack =
-    preferences.linked_tracks.find(
-      (t) => t.id === preferences.active_music_id
-    ) ??
-    preferences.linked_tracks[0] ??
+    allPlayableTracks.find((t) => t.id === preferences.active_music_id) ??
+    allPlayableTracks[0] ??
     null;
 
   // 週三恢復日散步計時器狀態
@@ -216,7 +220,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     weekday: "long",
   });
 
-  // 計算歌曲播放下拉選單目前選中值（優先對應正在播放或已選中的本機音檔，否則對應常聽歌單）
+  // 計算歌曲播放下拉選單目前選中值（優先對應正在播放或已選中的內建／本機音檔，否則對應自訂歌單）
   const selectValue = (() => {
     if (musicState.isPlaying && musicState.currentTrack) {
       return `track:${musicState.currentTrack.id}`;
@@ -243,8 +247,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   })();
 
   const selectedTrack = selectValue.startsWith("track:")
-    ? preferences.linked_tracks.find((tr) => tr.id === selectValue.slice(6)) ??
-      null
+    ? allPlayableTracks.find((tr) => tr.id === selectValue.slice(6)) ?? null
     : null;
   const selectedSongName = selectValue.startsWith("fav:")
     ? selectValue.slice(4)
@@ -254,7 +257,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     if (!val) return;
     if (val.startsWith("track:")) {
       const trackId = val.slice(6);
-      const tr = preferences.linked_tracks.find((x) => x.id === trackId);
+      const tr = allPlayableTracks.find((x) => x.id === trackId);
       if (tr) {
         onSelectLinkedTrack(tr.id);
         onSelectFavoriteSong(tr.title);
@@ -420,10 +423,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 onChange={(e) => handleSongSelectChange(e.target.value)}
                 className="min-w-0 w-full flex-1 rounded-xl border border-[#E2DAC8] bg-[#FAF7F0] px-3 py-2 text-sm font-bold text-[#242926]"
               >
-                {preferences.linked_tracks.length === 0 &&
-                  preferences.favorite_songs.length === 0 && (
-                    <option value="">{t("music_none_selected")}</option>
-                  )}
+                <optgroup label={t("music_group_builtin")}>
+                  {BUILTIN_MUSIC_TRACKS.map((tr) => (
+                    <option key={tr.id} value={`track:${tr.id}`}>
+                      ♫ {tr.title}
+                    </option>
+                  ))}
+                </optgroup>
                 {preferences.linked_tracks.length > 0 && (
                   <optgroup label={t("music_group_local")}>
                     {preferences.linked_tracks.map((tr) => (

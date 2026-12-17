@@ -174,7 +174,7 @@ mod tests {
                 quick_mode: false,
                 duration_sec: 900,
                 rpe: RpeFeeling::Easy,
-                song_title: "甜蜜蜜".to_string(),
+                song_title: "Standing Tall".to_string(),
                 notes: "".to_string(),
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
@@ -190,7 +190,7 @@ mod tests {
                 quick_mode: false,
                 duration_sec: 1200,
                 rpe: RpeFeeling::JustRight,
-                song_title: "甜蜜蜜".to_string(),
+                song_title: "Standing Tall".to_string(),
                 notes: "".to_string(),
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
@@ -206,7 +206,7 @@ mod tests {
                 quick_mode: false,
                 duration_sec: 960,
                 rpe: RpeFeeling::Easy,
-                song_title: "望春風".to_string(),
+                song_title: "Cedar Tides".to_string(),
                 notes: "".to_string(),
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
@@ -222,7 +222,7 @@ mod tests {
                 quick_mode: false,
                 duration_sec: 1500,
                 rpe: RpeFeeling::Easy,
-                song_title: "甜蜜蜜".to_string(),
+                song_title: "Standing Tall".to_string(),
                 notes: "".to_string(),
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(stats.total_sessions, 4);
         assert_eq!(stats.this_week_sessions, 2);
         assert_eq!(stats.consecutive_active_weeks, 2);
-        assert_eq!(stats.top_songs[0].title, "甜蜜蜜");
+        assert_eq!(stats.top_songs[0].title, "Standing Tall");
         assert_eq!(stats.top_songs[0].count, 3);
 
         let envelope = BackupEnvelope {
@@ -300,7 +300,7 @@ mod tests {
             "voice_enabled": true,
             "voice_rate": 0.95,
             "metronome_enabled": true,
-            "favorite_songs": ["甜蜜蜜"]
+            "favorite_songs": ["Standing Tall"]
           },
           "workout_logs": [],
           "joint_feedback": []

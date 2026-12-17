@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from "react";
-import { ArrowDownCircle, ArrowUpCircle, Volume2, X } from "lucide-react";
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Maximize2,
+  Pause,
+  Play,
+  Volume2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type {
   BodyPart,
   DifficultyTier,
@@ -27,6 +37,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [modalVisualMode, setModalVisualMode] = useState<"animated" | "image">(
     "animated"
   );
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomScale, setZoomScale] = useState<number>(1.5);
+  const [zoomSlow, setZoomSlow] = useState(false);
+  const [zoomPaused, setZoomPaused] = useState(false);
+
+  const openZoomModal = () => {
+    setZoomScale(1.5);
+    setZoomSlow(false);
+    setZoomPaused(false);
+    setIsZoomOpen(true);
+  };
 
   const localizedExercises = useMemo(
     () => exercises.map((ex) => localizeExercise(ex, lang)),
@@ -227,40 +248,70 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
 
             <div className="space-y-2">
-              {activeLocalized.image_path && (
-                <div className="flex justify-end gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setModalVisualMode("animated")}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
-                      modalVisualMode === "animated"
-                        ? "bg-[#3D6B59] text-white border-transparent"
-                        : "bg-white text-[#555E58] border-[#E2DAC8]"
-                    }`}
-                  >
-                    {t("player_see_anim")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalVisualMode("image")}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
-                      modalVisualMode === "image"
-                        ? "bg-[#3D6B59] text-white border-transparent"
-                        : "bg-white text-[#555E58] border-[#E2DAC8]"
-                    }`}
-                  >
-                    {t("player_see_image")}
-                  </button>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  {activeLocalized.image_path && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setModalVisualMode("animated")}
+                        className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                          modalVisualMode === "animated"
+                            ? "bg-[#3D6B59] text-white border-transparent"
+                            : "bg-white text-[#555E58] border-[#E2DAC8]"
+                        }`}
+                      >
+                        {t("player_see_anim")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setModalVisualMode("image")}
+                        className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                          modalVisualMode === "image"
+                            ? "bg-[#3D6B59] text-white border-transparent"
+                            : "bg-white text-[#555E58] border-[#E2DAC8]"
+                        }`}
+                      >
+                        {t("player_see_image")}
+                      </button>
+                    </>
+                  )}
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={openZoomModal}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#F7E5DE] px-3 py-1 text-xs font-bold text-[#943E22] border border-[#B85A3A]/25"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  {t("lib_zoom_btn")}
+                </button>
+              </div>
               {modalVisualMode === "animated" || !activeLocalized.image_path ? (
-                <AnimatedExerciseVisual
-                  exerciseId={activeLocalized.id}
-                  tier={activeLocalized.tier}
-                  tempoSec={activeLocalized.rep_tempo_sec}
-                />
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={openZoomModal}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") openZoomModal();
+                  }}
+                  className="cursor-zoom-in"
+                >
+                  <AnimatedExerciseVisual
+                    exerciseId={activeLocalized.id}
+                    tier={activeLocalized.tier}
+                    tempoSec={activeLocalized.rep_tempo_sec}
+                  />
+                </div>
               ) : (
-                <div className="rounded-2xl bg-white p-2 border border-[#E2DAC8]">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={openZoomModal}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") openZoomModal();
+                  }}
+                  className="rounded-2xl bg-white p-2 border border-[#E2DAC8] cursor-zoom-in"
+                >
                   <img
                     src={activeLocalized.image_path}
                     alt={activeLocalized.name_zh}
@@ -268,6 +319,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   />
                 </div>
               )}
+              <p className="text-[11px] font-medium text-[#555E58] text-center">
+                {t("lib_tap_to_zoom")}
+              </p>
             </div>
 
             <button
@@ -347,6 +401,166 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <ArrowUpCircle className="w-5 h-5 text-[#B85A3A]" />
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 全螢幕放大檢視燈箱（支援動態示範／手冊原圖雙模式縮放與 0.5x 慢動作） */}
+      {isZoomOpen && activeLocalized && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-black/85 p-3">
+          <div className="mx-auto flex h-full w-full max-w-lg flex-col rounded-3xl bg-[#FAF7F0] p-3.5 border border-[#E2DAC8] shadow-2xl space-y-2.5 overflow-hidden">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-lg font-extrabold text-[#242926] truncate">
+                  {activeLocalized.name_zh}
+                </h3>
+                <p className="text-xs font-bold text-[#555E58]">
+                  {tierFullLabel(activeLocalized.tier)}・
+                  {Math.round(zoomScale * 100)}%
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeLocalized.image_path && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setModalVisualMode("animated")}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+                        modalVisualMode === "animated"
+                          ? "bg-[#3D6B59] text-white border-transparent"
+                          : "bg-white text-[#555E58] border-[#E2DAC8]"
+                      }`}
+                    >
+                      {t("player_see_anim")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalVisualMode("image")}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+                        modalVisualMode === "image"
+                          ? "bg-[#3D6B59] text-white border-transparent"
+                          : "bg-white text-[#555E58] border-[#E2DAC8]"
+                      }`}
+                    >
+                      {t("player_see_image")}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsZoomOpen(false)}
+                  className="p-2 rounded-xl bg-white border border-[#E2DAC8] text-[#242926]"
+                  aria-label={t("lib_zoom_close")}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* 可自由縮放捲動的檢視區 */}
+            <div className="flex-1 min-h-0 overflow-auto rounded-2xl bg-white border border-[#E2DAC8] p-2">
+              <div
+                className="mx-auto flex items-center justify-center min-h-full transition-[width] duration-200"
+                style={{ width: `${Math.round(zoomScale * 100)}%` }}
+              >
+                {modalVisualMode === "animated" || !activeLocalized.image_path ? (
+                  <AnimatedExerciseVisual
+                    exerciseId={activeLocalized.id}
+                    tier={activeLocalized.tier}
+                    tempoSec={activeLocalized.rep_tempo_sec}
+                    speedMultiplier={zoomSlow ? 0.5 : 1}
+                    paused={zoomPaused}
+                    heightClass="max-h-none"
+                    className="w-full aspect-[300/185]"
+                  />
+                ) : (
+                  <img
+                    src={activeLocalized.image_path}
+                    alt={activeLocalized.name_zh}
+                    className="w-full h-auto object-contain rounded-xl"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* 縮放倍率與慢動作／暫停控制列 */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoomScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))
+                  }
+                  disabled={zoomScale <= 1}
+                  className="p-2 rounded-xl bg-white border border-[#E2DAC8] text-[#242926] disabled:opacity-40"
+                  aria-label="Zoom out"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomScale(1)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white border border-[#E2DAC8] text-xs font-bold text-[#242926]"
+                >
+                  {t("lib_zoom_reset")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoomScale((s) => Math.min(2.5, Number((s + 0.5).toFixed(1))))
+                  }
+                  disabled={zoomScale >= 2.5}
+                  className="p-2 rounded-xl bg-white border border-[#E2DAC8] text-[#242926] disabled:opacity-40"
+                  aria-label="Zoom in"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+              </div>
+
+              {(modalVisualMode === "animated" || !activeLocalized.image_path) && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setZoomPaused((p) => !p)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      zoomPaused
+                        ? "bg-[#B85A3A] text-white border-transparent"
+                        : "bg-white text-[#242926] border-[#E2DAC8]"
+                    }`}
+                  >
+                    {zoomPaused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5" /> {t("player_resume")}
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5" /> {t("player_pause")}
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoomSlow((s) => !s)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      zoomSlow
+                        ? "bg-[#3D6B59] text-white border-transparent"
+                        : "bg-white text-[#242926] border-[#E2DAC8]"
+                    }`}
+                  >
+                    {zoomSlow ? t("lib_speed_slow") : t("lib_speed_normal")}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 動作要領與呼吸摘要 */}
+            <div className="rounded-2xl bg-white p-2.5 border border-[#E2DAC8] text-xs space-y-1 max-h-24 overflow-y-auto">
+              <p>
+                <strong className="text-[#3D6B59]">{t("lib_breathing")}</strong>
+                {activeLocalized.breathing_cue_zh}
+              </p>
+              <p className="text-[#555E58]">{activeLocalized.instructions_zh}</p>
             </div>
           </div>
         </div>

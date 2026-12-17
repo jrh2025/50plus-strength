@@ -114,7 +114,31 @@ class MusicPlayerService {
     const android = getAndroidBridge();
     if (android && track.source_type === "android_uri") {
       try {
+        this.cleanupWebAudio();
         android.playLocalMusic(track.uri_or_key, this.state.volume);
+        this.state = { ...this.state, currentTrack: track, isPlaying: true };
+        this.emit();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    if (track.source_type === "builtin") {
+      try {
+        if (android) {
+          try {
+            android.stopLocalMusic();
+          } catch {
+            // 忽略
+          }
+        }
+        this.cleanupWebAudio();
+        const audio = new Audio(track.uri_or_key);
+        audio.loop = true;
+        audio.volume = this.state.volume;
+        await audio.play();
+        this.audioEl = audio;
         this.state = { ...this.state, currentTrack: track, isPlaying: true };
         this.emit();
         return true;
@@ -125,6 +149,13 @@ class MusicPlayerService {
 
     if (track.source_type === "web_blob") {
       try {
+        if (android) {
+          try {
+            android.stopLocalMusic();
+          } catch {
+            // 忽略
+          }
+        }
         const blob = await storage.getMusicBlob(track.uri_or_key);
         if (!blob) return false;
         this.cleanupWebAudio();
@@ -210,7 +241,7 @@ class MusicPlayerService {
       android.openSystemMusicApp();
       return;
     }
-    const q = encodeURIComponent(searchKeyword || "輕快老歌 運動音樂");
+    const q = encodeURIComponent(searchKeyword || "50+ workout music");
     window.open(
       `https://music.youtube.com/search?q=${q}`,
       "_blank",

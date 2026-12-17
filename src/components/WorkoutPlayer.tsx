@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Bell,
+  BellOff,
   Check,
   ChevronRight,
   Info,
@@ -25,6 +27,7 @@ import {
   type WorkoutStep,
 } from "../core/types";
 import { coachVoice } from "../services/coachVoice";
+import { BUILTIN_MUSIC_TRACKS } from "../core/builtinMusic";
 import { metronomeAudio } from "../services/metronomeAudio";
 import { musicPlayer, type MusicPlayerState } from "../services/musicPlayer";
 import { wakeLock } from "../services/wakeLock";
@@ -147,14 +150,13 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
     };
   }, []);
 
-  // 若偏好已指定預設連結音樂且尚未播放，自動在開練時輕聲啟播
+  // 若偏好已指定預設內建／本機連結音樂且尚未播放，自動可於開練時一鍵啟播
   const activeLinkedTrack = useMemo(() => {
-    if (!preferences.active_music_id) return preferences.linked_tracks[0] ?? null;
+    const allTracks = [...BUILTIN_MUSIC_TRACKS, ...preferences.linked_tracks];
+    if (!preferences.active_music_id) return allTracks[0] ?? null;
     return (
-      preferences.linked_tracks.find(
-        (t) => t.id === preferences.active_music_id
-      ) ??
-      preferences.linked_tracks[0] ??
+      allTracks.find((t) => t.id === preferences.active_music_id) ??
+      allTracks[0] ??
       null
     );
   }, [preferences.active_music_id, preferences.linked_tracks]);
@@ -352,7 +354,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(timer);
-          if (currentStep.step_type === "exercise_hold") {
+          if (
+            currentStep.step_type === "exercise_hold" ||
+            currentStep.step_type === "warmup" ||
+            currentStep.step_type === "cooldown"
+          ) {
             metronomeAudio.playCompleteChord(soundOn);
           }
           setTimeout(() => advanceToNext(false), 150);
@@ -360,6 +366,21 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
         }
         const nextVal = prev - 1;
         const halfway = Math.floor(totalStepSeconds / 2);
+
+        // 暖身與緩和階段啟用柔和規律節拍（避免與最後 5 秒強提示音衝突）
+        if (currentStep.step_type === "warmup" && nextVal > 5) {
+          if (currentStep.routine_id === "warmup_march") {
+            metronomeAudio.playGentlePulse(soundOn, nextVal % 2 === 0);
+          } else if (nextVal % 2 === 0) {
+            metronomeAudio.playGentlePulse(soundOn, nextVal % 4 === 0);
+          }
+        } else if (
+          currentStep.step_type === "cooldown" &&
+          nextVal > 5 &&
+          nextVal % 3 === 0
+        ) {
+          metronomeAudio.playGentlePulse(soundOn, nextVal % 6 === 0);
+        }
 
         if (
           currentStep.step_type === "exercise_hold" &&
@@ -658,12 +679,19 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                 metronomeAudio.unlock();
                 setSoundOn((s) => !s);
               }}
-              className={`flex h-10 px-2 items-center rounded-2xl border text-xs font-bold ${
+              aria-pressed={soundOn}
+              aria-label={t("player_sound_btn")}
+              className={`flex h-10 px-2.5 items-center gap-1 rounded-2xl border text-xs font-bold transition ${
                 soundOn
-                  ? "bg-[#E3EEE8] text-[#27493C] border-[#3D6B59]/30"
+                  ? "bg-[#3D6B59] text-white border-transparent shadow-sm"
                   : "bg-white text-[#555E58] border-[#E2DAC8]"
               }`}
             >
+              {soundOn ? (
+                <Bell className="w-4 h-4" />
+              ) : (
+                <BellOff className="w-4 h-4" />
+              )}
               {t("player_sound_btn")}
             </button>
           </div>

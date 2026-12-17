@@ -22,6 +22,7 @@ import {
   validateBackupWithCore,
 } from "../core/wasmBridge";
 import { coachVoice } from "../services/coachVoice";
+import { BUILTIN_MUSIC_TRACKS } from "../core/builtinMusic";
 import { metronomeAudio } from "../services/metronomeAudio";
 import { musicPlayer, type MusicPlayerState } from "../services/musicPlayer";
 import { storage } from "../storage";
@@ -332,13 +333,70 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() =>
-              musicPlayer.openPhoneMusicApp(preferences.favorite_songs[0])
+              musicPlayer.openPhoneMusicApp(
+                preferences.favorite_songs[0] || BUILTIN_MUSIC_TRACKS[0].title
+              )
             }
             className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] text-[#242926] font-bold text-xs px-3 flex items-center justify-center gap-1.5"
           >
             <ExternalLink className="w-4 h-4 shrink-0" />
             {t("set_open_music_app")}
           </button>
+        </div>
+
+        {/* 內建 6 首專屬運動音樂 */}
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-[#555E58]">
+            {t("set_builtin_list")}
+          </p>
+          {BUILTIN_MUSIC_TRACKS.map((track) => {
+            const isCurrent =
+              musicState.isPlaying && musicState.currentTrack?.id === track.id;
+            const isActiveDefault = preferences.active_music_id === track.id;
+            return (
+              <div
+                key={track.id}
+                className="flex items-center justify-between gap-2 rounded-2xl bg-[#FAF7F0] px-3 py-2.5 border border-[#E2DAC8]"
+              >
+                <button
+                  type="button"
+                  onClick={() => updatePref({ active_music_id: track.id })}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p className="text-sm font-extrabold text-[#242926] truncate">
+                    ♫ {track.title}
+                  </p>
+                  <p className="text-[11px] text-[#3D6B59] font-bold">
+                    {isActiveDefault
+                      ? t("set_default_music")
+                      : t("set_set_default")}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    metronomeAudio.unlock();
+                    void musicPlayer.toggleTrack(track);
+                  }}
+                  className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1 ${
+                    isCurrent
+                      ? "bg-[#B85A3A] text-white"
+                      : "bg-[#E3EEE8] text-[#27493C]"
+                  }`}
+                >
+                  {isCurrent ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" /> {t("music_pause")}
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" /> {t("music_play")}
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         {preferences.linked_tracks.length > 0 && (

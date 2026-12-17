@@ -24,6 +24,7 @@ import {
   fetchAllExercises,
 } from "./core/wasmBridge";
 import { musicPlayer } from "./services/musicPlayer";
+import { BUILTIN_MUSIC_TRACKS } from "./core/builtinMusic";
 import { storage } from "./storage";
 import { TodayView } from "./components/TodayView";
 import { WorkoutPlayer } from "./components/WorkoutPlayer";
@@ -86,10 +87,26 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    if (!selectedFavoriteSong && preferences.favorite_songs.length > 0) {
-      setSelectedFavoriteSong(preferences.favorite_songs[0]);
+    if (!selectedFavoriteSong) {
+      const allTracks = [...BUILTIN_MUSIC_TRACKS, ...preferences.linked_tracks];
+      const activeTrack = allTracks.find(
+        (tr) => tr.id === preferences.active_music_id
+      );
+      const fallback =
+        activeTrack?.title ||
+        preferences.favorite_songs[0] ||
+        BUILTIN_MUSIC_TRACKS[0]?.title ||
+        "";
+      if (fallback) {
+        setSelectedFavoriteSong(fallback);
+      }
     }
-  }, [selectedFavoriteSong, preferences.favorite_songs]);
+  }, [
+    selectedFavoriteSong,
+    preferences.active_music_id,
+    preferences.linked_tracks,
+    preferences.favorite_songs,
+  ]);
 
   const reloadAllData = useCallback(async () => {
     await storage.init();
