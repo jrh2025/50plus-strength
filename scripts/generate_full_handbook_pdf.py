@@ -2,10 +2,8 @@
 """
 產出出版級《50+ 居家徒手肌力訓練手冊（基礎版+進階版+高階版）.pdf》（12 頁 A4）
 整合：
-1. 原手冊基礎版 10 項 & 進階加強版 10 項高清插圖（public/assets/exercises/*.webp）
-2. 6 項標準暖身暖機 & 緩和伸展精細繪本向量 SVG
-3. 高階挑戰版 10 項（expert_01..10）精細繪本向量 SVG 與完整動作解析
-4. 三階段完整一週循環訓練課表、30 項升降階關節保護地圖、內建 6 首專屬運動音樂表與自律打卡表
+1. 原手冊基礎版 10 項、進階加強版 10 項、高階挑戰版 10 項及暖身／緩和 6 項高清原圖插畫（public/assets/exercises/*.webp，共 36 張）
+2. 三階段完整一週循環訓練課表、30 項升降階關節保護地圖、內建 6 首專屬運動音樂表與自律打卡表
 """
 
 from __future__ import annotations
@@ -392,9 +390,21 @@ def expert_svg(eid: str) -> str:
 
 
 def build_html() -> str:
-    # 載入 20 張原手冊高清 WebP
+    # 載入全套 36 張手冊高清 WebP 原圖
     basic_imgs = {i: img_data_uri(f"basic_{i:02d}") for i in range(1, 11)}
     adv_imgs = {i: img_data_uri(f"adv_{i:02d}") for i in range(1, 11)}
+    expert_imgs = {i: img_data_uri(f"expert_{i:02d}") for i in range(1, 11)}
+    routine_imgs = {
+        rid: img_data_uri(rid)
+        for rid in [
+            "warmup_march",
+            "warmup_shoulder",
+            "warmup_ankle_leg",
+            "cooldown_calf",
+            "cooldown_glute",
+            "cooldown_chest",
+        ]
+    }
 
     basic_exercises = [
         (1, "椅子坐站", "Chair Squat", "下肢與臀部", "穩固椅子", "強化走路、爬樓梯與日常起身能力，預防跌倒。", "坐在穩固椅子前緣、雙腳與肩同寬，身體微前傾用大腿與臀部發力站起，再慢慢控制坐下（臀部輕觸椅面即起）。", "站起用力時吐氣，慢慢坐下時吸氣", "椅子務必穩固不滑動；膝蓋朝向腳尖方向，切勿憋氣。"),
@@ -452,19 +462,18 @@ def build_html() -> str:
     warmup_cards = "".join(
         f"""
         <div class="mini-card">
-          {routine_svg(rid)}
+          <img src="{routine_imgs[rid]}" alt="{title}" class="mini-img"/>
           <div class="mini-title">{title}</div>
-          <div class="mini-meta">{sec} ｜ 呼吸：{br}</div>
-          <div class="mini-desc">{desc}</div>
+          <div class="mini-meta">{sec} ｜ {br}</div>
         </div>
         """
-        for rid, title, sec, br, desc in [
-            ("warmup_march", "暖身 1. 原地輕鬆踏步", "60 秒", "自然微笑深呼吸", "雙手自然擺動、交替抬膝踏步，喚醒下肢循環與微升體溫。"),
-            ("warmup_shoulder", "暖身 2. 繞肩 10 圈放鬆", "60 秒", "上吸氣、後下吐氣", "雙肩向前、向後各畫大圈 10 圈，潤滑肩關節與打開胸廓。"),
-            ("warmup_ankle_leg", "暖身 3. 扶椅轉踝與輕踢", "60 秒", "慢節奏順暢呼吸", "輕扶椅背，左右腳踝順逆轉圈後輕踢腿活絡膝關節。"),
-            ("cooldown_calf", "緩和 1. 扶牆伸展小腿", "50 秒", "深吸慢吐放鬆", "雙手扶牆呈弓箭步，後腳跟踩實地板拉伸小腿（左右各 25 秒）。"),
-            ("cooldown_glute", "緩和 2. 坐姿抱膝伸展臀部", "50 秒", "吐氣輕往內帶", "坐穩椅子輪流將單膝輕抱向胸口，舒緩臀部與下背緊繃。"),
-            ("cooldown_chest", "緩和 3. 背後互扣擴胸", "50 秒", "吸氣擴胸吐氣鬆", "雙手在背後輕輕互扣向下延伸，溫和打開胸口與前肩。"),
+        for rid, title, sec, br in [
+            ("warmup_march", "暖身 1. 原地輕鬆踏步", "60 秒", "自然微笑深呼吸"),
+            ("warmup_shoulder", "暖身 2. 繞肩 10 圈放鬆", "60 秒", "上吸氣、後下吐氣"),
+            ("warmup_ankle_leg", "暖身 3. 扶椅轉踝與輕踢", "60 秒", "慢節奏順暢呼吸"),
+            ("cooldown_calf", "緩和 1. 扶牆伸展小腿", "50 秒", "深吸慢吐放鬆"),
+            ("cooldown_glute", "緩和 2. 坐姿抱膝伸展臀部", "50 秒", "吐氣輕往內帶"),
+            ("cooldown_chest", "緩和 3. 背後互扣擴胸", "50 秒", "吸氣擴胸吐氣鬆"),
         ]
     )
 
@@ -537,7 +546,7 @@ def build_html() -> str:
         f"""
         <div class="fig-cell">
           <div class="fig-label"><span class="num-pill expert">{i}</span> {n} <small>({en})</small></div>
-          {expert_svg(f"expert_{i:02d}")}
+          <img src="{expert_imgs[i]}" alt="{n}" class="fig-img"/>
         </div>
         """
         for i, n, en, *_ in expert_exercises
@@ -747,17 +756,18 @@ def build_html() -> str:
     border-radius: 8px;
     padding: 5px 6px;
   }}
-  .mini-card .vec-svg {{
+  .mini-card .mini-img {{
     width: 100%;
-    height: 76px;
+    height: 112px;
+    object-fit: contain;
+    background: #FAF7F0;
     border-radius: 6px;
     border: 1px solid #EFE9DA;
     display: block;
     margin-bottom: 3px;
   }}
   .mini-title {{ font-size: 8.3pt; font-weight: 800; color: #242926; }}
-  .mini-meta {{ font-size: 7.3pt; font-weight: 700; color: #3D6B59; margin-bottom: 2px; }}
-  .mini-desc {{ font-size: 7.3pt; color: #555E58; line-height: 1.3; }}
+  .mini-meta {{ font-size: 7.3pt; font-weight: 700; color: #3D6B59; margin-bottom: 0; }}
 
   .ex-item {{
     background: #FFFFFF;
@@ -1111,7 +1121,7 @@ def build_html() -> str:
 <section class="page">
   <div class="sec-banner expert">
     <h2>圖三：50+ 居家徒手肌力（高階挑戰版）10 動作標準姿勢圖解</h2>
-    <span>紫暈標示目標發力肌群・虛線為脊椎／膝尖基準線</span>
+    <span>對照 App 動作圖鑑可 250% 放大與動態慢動作檢視</span>
   </div>
   <div class="fig-grid">{expert_grid}</div>
   <div class="page-footer"><span>圖三：高階挑戰版標準姿勢圖解（expert_01～10）</span><span>第 9 頁 / 共 12 頁</span></div>

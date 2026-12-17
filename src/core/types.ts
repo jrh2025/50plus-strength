@@ -70,6 +70,7 @@ export interface RoutineStep {
   duration_sec: number;
   breathing_cue_zh: string;
   equipment_zh: string;
+  image_path?: string;
 }
 
 export interface ScheduleItemTemplate {

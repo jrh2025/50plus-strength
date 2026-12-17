@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PDF_PATH = ROOT_DIR / "50+ 居家徒手肌力訓練手冊（基礎版與進階加強版）.pdf"
+PICS_DIR = ROOT_DIR / "pics"
 EXERCISES_OUT = ROOT_DIR / "public" / "assets" / "exercises"
 ICONS_OUT = ROOT_DIR / "public" / "icons"
 
@@ -70,6 +71,52 @@ def extract_exercises() -> None:
             crop.save(out_path, format="WEBP", quality=90, method=6)
             print(f"Saved {out_path.name} ({crop.size[0]}x{crop.size[1]})")
             idx += 1
+
+
+def extract_expert_and_routine_images() -> None:
+    """從 pics/高階版.jpeg 與 pics/暖身+緩和.jpeg 裁切高階版 10 項與暖身緩和 6 項原圖（WebP）。"""
+    EXERCISES_OUT.mkdir(parents=True, exist_ok=True)
+
+    expert_src = PICS_DIR / "高階版.jpeg"
+    if expert_src.exists():
+        expert_im = Image.open(expert_src).convert("RGB")
+        # 2 欄 × 5 列白色圓角卡片（內縮約 6px 去除外框陰影）
+        expert_cols = [(62, 864), (887, 1688)]
+        expert_rows = [
+            (376, 746),
+            (760, 1130),
+            (1150, 1517),
+            (1535, 1901),
+            (1920, 2284),
+        ]
+        idx = 1
+        for top, bottom in expert_rows:
+            for left, right in expert_cols:
+                crop = expert_im.crop((left, top, right, bottom))
+                out_path = EXERCISES_OUT / f"expert_{idx:02d}.webp"
+                crop.save(out_path, format="WEBP", quality=90, method=6)
+                print(f"Saved {out_path.name} ({crop.size[0]}x{crop.size[1]})")
+                idx += 1
+    else:
+        print(f"Skip: 找不到 {expert_src}")
+
+    routine_src = PICS_DIR / "暖身+緩和.jpeg"
+    if routine_src.exists():
+        routine_im = Image.open(routine_src).convert("RGB")
+        # 3 欄 × 2 列卡片（上列為 3 項暖身，下列為 3 項緩和）
+        routine_cols = [(66, 591), (613, 1139), (1159, 1685)]
+        routine_rows = [
+            (518, 1326, ["warmup_march", "warmup_shoulder", "warmup_ankle_leg"]),
+            (1465, 2272, ["cooldown_calf", "cooldown_glute", "cooldown_chest"]),
+        ]
+        for top, bottom, names in routine_rows:
+            for (left, right), name in zip(routine_cols, names):
+                crop = routine_im.crop((left, top, right, bottom))
+                out_path = EXERCISES_OUT / f"{name}.webp"
+                crop.save(out_path, format="WEBP", quality=90, method=6)
+                print(f"Saved {out_path.name} ({crop.size[0]}x{crop.size[1]})")
+    else:
+        print(f"Skip: 找不到 {routine_src}")
 
 
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -163,4 +210,5 @@ def generate_pwa_icons() -> None:
 
 if __name__ == "__main__":
     extract_exercises()
+    extract_expert_and_routine_images()
     generate_pwa_icons()

@@ -43,7 +43,7 @@ flowchart TD
 | **前端介面** | React 19 + TypeScript 5.7 + Tailwind CSS v4 | 行動端優先單欄式介面、語音／計時跟練播放器、60fps SVG 動作動畫 |
 | **核心運算引擎** | Rust (`crates/workout-core`, `crates/workout-wasm`) | 30 項動作主檔、7 日課表排程、步驟編譯、關節保護分析、統計與 JSON 備份校驗 |
 | **本機資料儲存** | IndexedDB（`idb` v8，`strength50plus_db` v2） | 離線保存個人設定、運動紀錄、關節回饋與本機匯入之音檔 Blob，支援持久化請求 |
-| **原生容器與打包** | Tauri v2 + Android SDK (`minSdk 24`, `targetSdk 37`) | 打包為瘦身版 `arm64-v8a` (`aarch64`) APK（含 6 首內建音訊約 `30.17 MiB`；純程式核心約 `5.98 MiB`） |
+| **原生容器與打包** | Tauri v2 + Android SDK (`minSdk 24`, `targetSdk 37`) | 打包為瘦身版 `arm64-v8a` (`aarch64`) APK（含 36 張手冊原圖與 6 首內建音訊約 `30.80 MiB`） |
 | **PWA 與離線快取** | `vite-plugin-pwa` (Workbox `generateSW`) | 預快取靜態資源，並為 `/music/*.mp3` 設定 `CacheFirst` 離線音訊快取 |
 | **音訊與語音** | Web Speech API / Web Audio API / Android `TextToSpeech` + `AudioTrack` + `MediaPlayer` | 四語教練語音播報、節拍與 3-2-1 倒數提示音、低音量背景配樂 |
 
@@ -112,7 +112,7 @@ flowchart TD
 - 進入每個主動作前提供可跳過之 **3-2-1 預備倒數** 與語音提示。
 - 次數型動作支援 **倒數模式（還剩幾下）** 與 **累計模式（已做幾下）** 切換，並可切換「自動報數」或「自己數」。
 - 計時型動作（靜態維持／暖身／緩和）提供最後 5 秒提示與 **+10 秒挑戰**（靜態維持限定）；休息階段提供 **+15 秒** 與 **準備好了**。
-- **60fps 精細繪本動態示範與放大檢視**：所有 30 項動作與 6 項暖身／伸展皆具高細節 SVG 關節動畫（含肌肉發力暈光、姿勢虛線基準線、動態箭頭與鞋／手掌／關節細節），支援單邊鏡像翻轉與雙半週期左右交替徽章，並可於動態示範與手冊原圖（`basic_01..10`, `adv_01..10`）間即時切換；在 `LibraryView` 動作圖鑑提供全螢幕放大燈箱，支援 **100%～250%（1x–2.5x）自由縮放**（動態示範＆手冊原圖雙模式）以及 **0.5x 慢動作／暫停** 檢視。
+- **60fps 精細繪本動態示範與全套 36 張原圖放大檢視**：所有 30 項動作與 6 項暖身／伸展皆具高細節 SVG 關節動畫（含肌肉發力暈光、姿勢虛線基準線、動態箭頭與鞋／手掌／關節細節）及對應裁切原圖（`basic_01..10.webp`、`adv_01..10.webp`、`expert_01..10.webp`、`warmup_*.webp`、`cooldown_*.webp`），支援單邊鏡像翻轉與雙半週期左右交替徽章；三階段與暖身／緩和在播放器及圖鑑皆可於「動態示範 ↔ 原圖」間即時切換。在 `LibraryView` 動作圖鑑涵蓋全部 **36 項**（含「暖身與緩和 (6)」分類），並提供全螢幕放大燈箱，支援 **100%～250%（1x–2.5x）自由縮放**（動態示範＆手冊原圖雙模式）以及 **0.5x 慢動作／暫停** 檢視。
 - 訓練進行期間透過 `wakeLock` 請求螢幕保持常亮（Web Wake Lock API / Android `FLAG_KEEP_SCREEN_ON`）。
 
 ### FR-04：智慧關節保護機制
@@ -142,7 +142,7 @@ flowchart TD
 
 ### FR-08：四國語言在地化
 - 支援 `zh-TW`（繁體中文，預設）、`en`（English）、`ja`（日本語）、`zh-CN`（简体中文）。
-- 翻譯覆蓋所有 UI 元件、30 項動作名稱／部位／器材／益處／步驟／呼吸／安全提醒、6 項暖身與伸展、星期與難度標籤、動畫側別提示徽章、語音教練台詞以及 Canvas 打卡圖卡。
+- 翻譯覆蓋所有 UI 元件、30 項動作名稱／部位／器材／益處／步驟／呼吸／安全提醒、6 項暖身與伸展（含動作圖鑑暖身與緩和分類卡片）、星期與難度標籤、動畫側別提示徽章、語音教練台詞以及 Canvas 打卡圖卡。
 
 ### FR-09：強型別 JSON 備份與還原
 - `BackupEnvelope` 目前為 `schema_version = 1`，包含 `exported_at`、`preferences`、`workout_logs` 與 `joint_feedback`。
@@ -182,7 +182,7 @@ flowchart TD
 2. **觸控無障礙標準**：所有主要操作按鈕皆套用 `.btn-senior`（`min-height: 52px`），搭配可調三段基礎字體大小。
 3. **Android APK 瘦身與安全策略**：
    - Rust Release Profile：`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"`。
-   - Android Gradle Release 啟用 R8 壓縮混淆，並透過 `proguard-rules.pro` 保留 `MainActivity$AndroidNativeBridge` 及 `@JavascriptInterface` 方法；僅編譯 `aarch64` (`arm64-v8a`) 目標。在不含音訊前純程式 APK 約 `5.98 MiB`；納入 6 首高音質離線運動 MP3（約 `24.2 MiB`）後，完整實測已簽章發行檔 [50plus-strength-arm64.apk](file:///c:/Users/USER/50+Bodyweight-Strength-Training/release/50plus-strength-arm64.apk) 為 **31,631,965 bytes（約 30.17 MiB）**。
+   - Android Gradle Release 啟用 R8 壓縮混淆，並透過 `proguard-rules.pro` 保留 `MainActivity$AndroidNativeBridge` 及 `@JavascriptInterface` 方法；僅編譯 `aarch64` (`arm64-v8a`) 目標。在納入全套 **36 張高清手冊原圖（WebP）** 與 **6 首高音質離線運動 MP3（約 `24.2 MiB`）** 後，完整實測已簽章發行檔 [50plus-strength-arm64.apk](file:///c:/Users/USER/50+Bodyweight-Strength-Training/release/50plus-strength-arm64.apk) 為 **32,291,421 bytes（約 30.80 MiB）**。
 4. **品質驗證基準**：
    - Rust 核心具備 7 項單元測試涵蓋動作對照、週課表、快速版循環、單邊展開、關節保護、進度統計與備份相容性。
    - 支援完整離線 PWA 與 IndexedDB 持久化運作，零雲端帳號或強制網路連線需求。

@@ -19,7 +19,12 @@ import type {
 import { coachVoice } from "../services/coachVoice";
 import { metronomeAudio } from "../services/metronomeAudio";
 import { AnimatedExerciseVisual } from "./AnimatedExerciseVisual";
-import { localizeExercise, useI18n } from "../i18n";
+import {
+  getLocalizedRoutines,
+  localizeExercise,
+  useI18n,
+  type LibraryRoutineItem,
+} from "../i18n";
 
 interface LibraryViewProps {
   exercises: Exercise[];
@@ -31,9 +36,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   preferences,
 }) => {
   const { lang, t } = useI18n();
-  const [tierFilter, setTierFilter] = useState<"all" | DifficultyTier>("all");
+  const [tierFilter, setTierFilter] = useState<
+    "all" | DifficultyTier | "routine"
+  >("all");
   const [partFilter, setPartFilter] = useState<"all" | BodyPart>("all");
   const [activeExercise, setActiveExercise] = useState<Exercise | null>(null);
+  const [activeRoutine, setActiveRoutine] = useState<LibraryRoutineItem | null>(
+    null
+  );
   const [modalVisualMode, setModalVisualMode] = useState<"animated" | "image">(
     "animated"
   );
@@ -54,6 +64,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     [exercises, lang]
   );
 
+  const localizedRoutines = useMemo(
+    () => getLocalizedRoutines(lang),
+    [lang]
+  );
+
   const activeLocalized = useMemo(
     () =>
       activeExercise
@@ -63,13 +78,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     [activeExercise, localizedExercises, lang]
   );
 
+  const activeRoutineLocalized = useMemo(
+    () =>
+      activeRoutine
+        ? localizedRoutines.find((r) => r.id === activeRoutine.id) ??
+          activeRoutine
+        : null,
+    [activeRoutine, localizedRoutines]
+  );
+
   const filtered = useMemo(() => {
+    if (tierFilter === "routine") return [];
     return localizedExercises.filter((ex) => {
       if (tierFilter !== "all" && ex.tier !== tierFilter) return false;
       if (partFilter !== "all" && ex.body_part !== partFilter) return false;
       return true;
     });
   }, [localizedExercises, tierFilter, partFilter]);
+
+  const showRoutines =
+    tierFilter === "routine" || (tierFilter === "all" && partFilter === "all");
 
   const downgradeTarget = useMemo(() => {
     if (!activeLocalized?.downgrade_to_id) return null;
@@ -114,24 +142,34 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </p>
         </div>
 
-        {/* 難度篩選 */}
+        {/* 難度／類別篩選 */}
         <div className="grid grid-cols-2 gap-2">
           {[
-            { value: "all" as const, label: t("lib_all") },
-            { value: "basic" as const, label: t("lib_basic") },
-            { value: "advanced" as const, label: t("lib_adv") },
-            { value: "expert" as const, label: t("lib_expert") },
+            { value: "all" as const, label: t("lib_all"), full: true },
+            { value: "basic" as const, label: t("lib_basic"), full: false },
+            { value: "advanced" as const, label: t("lib_adv"), full: false },
+            { value: "expert" as const, label: t("lib_expert"), full: false },
+            { value: "routine" as const, label: t("lib_routine"), full: false },
           ].map((item) => (
             <button
               key={item.value}
               type="button"
-              onClick={() => setTierFilter(item.value)}
-              className={`py-2.5 rounded-xl text-xs font-bold border ${
+              onClick={() => {
+                setTierFilter(item.value);
+                if (item.value === "routine") {
+                  setPartFilter("all");
+                }
+              }}
+              className={`${
+                item.full ? "col-span-2" : ""
+              } py-2.5 px-2 rounded-xl text-xs font-bold border whitespace-nowrap truncate ${
                 tierFilter === item.value
                   ? item.value === "expert"
                     ? "bg-[#5A5475] text-white border-transparent"
                     : item.value === "advanced"
                     ? "bg-[#B85A3A] text-white border-transparent"
+                    : item.value === "routine"
+                    ? "bg-[#27493C] text-white border-transparent"
                     : "bg-[#3D6B59] text-white border-transparent"
                   : "bg-[#FAF7F0] text-[#242926] border-[#E2DAC8]"
               }`}
@@ -141,37 +179,40 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           ))}
         </div>
 
-        {/* 部位篩選 */}
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { value: "all" as const, label: t("lib_part_all") },
-            { value: "lower_body" as const, label: t("lib_part_lower") },
-            { value: "upper_body" as const, label: t("lib_part_upper") },
-            { value: "core_balance" as const, label: t("lib_part_core") },
-          ].map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              onClick={() => setPartFilter(p.value)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                partFilter === p.value
-                  ? "bg-[#242926] text-white border-transparent"
-                  : "bg-white text-[#555E58] border-[#E2DAC8]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        {/* 部位篩選（選「暖身與緩和」時隱藏） */}
+        {tierFilter !== "routine" && (
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { value: "all" as const, label: t("lib_part_all") },
+              { value: "lower_body" as const, label: t("lib_part_lower") },
+              { value: "upper_body" as const, label: t("lib_part_upper") },
+              { value: "core_balance" as const, label: t("lib_part_core") },
+            ].map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                onClick={() => setPartFilter(p.value)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                  partFilter === p.value
+                    ? "bg-[#242926] text-white border-transparent"
+                    : "bg-white text-[#555E58] border-[#E2DAC8]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      {/* 卡片列表（基礎/進階/高階全 30 項） */}
+      {/* 卡片列表（基礎/進階/高階 30 項 ＋ 暖身/緩和 6 項） */}
       <div className="grid grid-cols-2 gap-3">
         {filtered.map((ex) => (
           <button
             key={ex.id}
             type="button"
             onClick={() => {
+              setActiveRoutine(null);
               setModalVisualMode("animated");
               setActiveExercise(ex);
             }}
@@ -206,6 +247,43 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
           </button>
         ))}
+
+        {showRoutines &&
+          localizedRoutines.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => {
+                setActiveExercise(null);
+                setModalVisualMode("animated");
+                setActiveRoutine(r);
+              }}
+              className="rounded-3xl bg-white p-3 border border-[#E2DAC8] shadow-sm text-left flex flex-col gap-2 hover:border-[#3D6B59] transition"
+            >
+              <img
+                src={r.image_path}
+                alt={r.title}
+                className="w-full h-24 object-contain rounded-2xl bg-[#FAF7F0]"
+              />
+              <div>
+                <span
+                  className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                    r.phase === "warmup"
+                      ? "bg-[#E3EEE8] text-[#27493C]"
+                      : "bg-[#FFF1E6] text-[#9A4B26]"
+                  }`}
+                >
+                  {r.phase === "warmup"
+                    ? t("lib_phase_warmup")
+                    : t("lib_phase_cooldown")}
+                  ・{t("lib_sec_unit", { n: r.duration_sec })}
+                </span>
+                <h3 className="text-base font-extrabold text-[#242926] mt-1 leading-snug">
+                  {r.order_no}. {r.title}
+                </h3>
+              </div>
+            </button>
+          ))}
       </div>
 
       {/* 動作詳情彈窗 */}
@@ -406,22 +484,179 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {/* 全螢幕放大檢視燈箱（支援動態示範／手冊原圖雙模式縮放與 0.5x 慢動作） */}
-      {isZoomOpen && activeLocalized && (
+      {/* 暖身與緩和詳情彈窗 */}
+      {activeRoutineLocalized && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-3">
+          <div className="w-full max-w-md rounded-3xl bg-[#FAF7F0] p-5 border border-[#E2DAC8] shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold text-white ${
+                    activeRoutineLocalized.phase === "warmup"
+                      ? "bg-[#3D6B59]"
+                      : "bg-[#B85A3A]"
+                  }`}
+                >
+                  {activeRoutineLocalized.phase === "warmup"
+                    ? t("lib_phase_warmup")
+                    : t("lib_phase_cooldown")}
+                  ・{t("lib_sec_unit", { n: activeRoutineLocalized.duration_sec })}
+                </span>
+                <h2 className="text-2xl font-extrabold text-[#242926] mt-1">
+                  {activeRoutineLocalized.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  coachVoice.stop();
+                  setActiveRoutine(null);
+                }}
+                className="p-2 rounded-2xl bg-white border border-[#E2DAC8]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setModalVisualMode("animated")}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                      modalVisualMode === "animated"
+                        ? "bg-[#3D6B59] text-white border-transparent"
+                        : "bg-white text-[#555E58] border-[#E2DAC8]"
+                    }`}
+                  >
+                    {t("player_see_anim")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalVisualMode("image")}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                      modalVisualMode === "image"
+                        ? "bg-[#3D6B59] text-white border-transparent"
+                        : "bg-white text-[#555E58] border-[#E2DAC8]"
+                    }`}
+                  >
+                    {t("player_see_image")}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={openZoomModal}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#F7E5DE] px-3 py-1 text-xs font-bold text-[#943E22] border border-[#B85A3A]/25"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  {t("lib_zoom_btn")}
+                </button>
+              </div>
+              {modalVisualMode === "animated" ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={openZoomModal}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") openZoomModal();
+                  }}
+                  className="cursor-zoom-in"
+                >
+                  <AnimatedExerciseVisual
+                    exerciseId={null}
+                    routineId={activeRoutineLocalized.id}
+                    stepType={activeRoutineLocalized.phase}
+                  />
+                </div>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={openZoomModal}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") openZoomModal();
+                  }}
+                  className="rounded-2xl bg-white p-2 border border-[#E2DAC8] cursor-zoom-in"
+                >
+                  <img
+                    src={activeRoutineLocalized.image_path}
+                    alt={activeRoutineLocalized.title}
+                    className="w-full max-h-56 object-contain rounded-xl"
+                  />
+                </div>
+              )}
+              <p className="text-[11px] font-medium text-[#555E58] text-center">
+                {t("lib_tap_to_zoom")}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                metronomeAudio.unlock();
+                coachVoice.speak(
+                  `${activeRoutineLocalized.title}. ${activeRoutineLocalized.description}. ${t("lib_breathing")}${activeRoutineLocalized.breathing_cue}`,
+                  true,
+                  preferences.voice_rate,
+                  true,
+                  lang
+                );
+              }}
+              className="btn-senior w-full rounded-2xl bg-[#3D6B59] text-white font-bold text-base flex items-center justify-center gap-2"
+            >
+              <Volume2 className="w-5 h-5" />
+              {t("lib_read_aloud")}
+            </button>
+
+            <div className="space-y-2.5 rounded-2xl bg-white p-4 border border-[#E2DAC8] text-sm leading-relaxed">
+              <p>
+                <strong className="text-[#3D6B59]">{t("lib_duration")}</strong>
+                {t("lib_sec_unit", { n: activeRoutineLocalized.duration_sec })}
+                <span className="mx-2 text-[#D5CCB8]">|</span>
+                <strong className="text-[#3D6B59]">{t("lib_equipment")}</strong>
+                {activeRoutineLocalized.equipment}
+              </p>
+              <p>
+                <strong className="text-[#3D6B59]">{t("lib_instructions")}</strong>
+                {activeRoutineLocalized.description}
+              </p>
+              <p>
+                <strong className="text-[#3D6B59]">{t("lib_breathing")}</strong>
+                {activeRoutineLocalized.breathing_cue}
+              </p>
+              <p className="rounded-xl bg-[#FFF6EC] p-2.5 text-[#7C3419]">
+                <strong>{t("lib_safety")}</strong>
+                {activeRoutineLocalized.safety_tip}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 全螢幕放大檢視燈箱（支援主訓練與暖身／緩和：動態示範／手冊原圖雙模式縮放與 0.5x 慢動作） */}
+      {isZoomOpen && (activeLocalized || activeRoutineLocalized) && (
         <div className="fixed inset-0 z-[60] flex flex-col bg-black/85 p-3">
           <div className="mx-auto flex h-full w-full max-w-lg flex-col rounded-3xl bg-[#FAF7F0] p-3.5 border border-[#E2DAC8] shadow-2xl space-y-2.5 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-lg font-extrabold text-[#242926] truncate">
-                  {activeLocalized.name_zh}
+                  {activeLocalized
+                    ? activeLocalized.name_zh
+                    : activeRoutineLocalized!.title}
                 </h3>
                 <p className="text-xs font-bold text-[#555E58]">
-                  {tierFullLabel(activeLocalized.tier)}・
-                  {Math.round(zoomScale * 100)}%
+                  {activeLocalized
+                    ? tierFullLabel(activeLocalized.tier)
+                    : activeRoutineLocalized!.phase === "warmup"
+                    ? t("lib_phase_warmup")
+                    : t("lib_phase_cooldown")}
+                  ・{Math.round(zoomScale * 100)}%
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {activeLocalized.image_path && (
+                {(activeLocalized?.image_path ||
+                  activeRoutineLocalized?.image_path) && (
                   <>
                     <button
                       type="button"
@@ -464,20 +699,43 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 className="mx-auto flex items-center justify-center min-h-full transition-[width] duration-200"
                 style={{ width: `${Math.round(zoomScale * 100)}%` }}
               >
-                {modalVisualMode === "animated" || !activeLocalized.image_path ? (
-                  <AnimatedExerciseVisual
-                    exerciseId={activeLocalized.id}
-                    tier={activeLocalized.tier}
-                    tempoSec={activeLocalized.rep_tempo_sec}
-                    speedMultiplier={zoomSlow ? 0.5 : 1}
-                    paused={zoomPaused}
-                    heightClass="max-h-none"
-                    className="w-full aspect-[300/185]"
-                  />
+                {modalVisualMode === "animated" ||
+                !(
+                  activeLocalized?.image_path ||
+                  activeRoutineLocalized?.image_path
+                ) ? (
+                  activeLocalized ? (
+                    <AnimatedExerciseVisual
+                      exerciseId={activeLocalized.id}
+                      tier={activeLocalized.tier}
+                      tempoSec={activeLocalized.rep_tempo_sec}
+                      speedMultiplier={zoomSlow ? 0.5 : 1}
+                      paused={zoomPaused}
+                      heightClass="max-h-none"
+                      className="w-full aspect-[300/185]"
+                    />
+                  ) : (
+                    <AnimatedExerciseVisual
+                      exerciseId={null}
+                      routineId={activeRoutineLocalized!.id}
+                      stepType={activeRoutineLocalized!.phase}
+                      speedMultiplier={zoomSlow ? 0.5 : 1}
+                      paused={zoomPaused}
+                      heightClass="max-h-none"
+                      className="w-full aspect-[300/185]"
+                    />
+                  )
                 ) : (
                   <img
-                    src={activeLocalized.image_path}
-                    alt={activeLocalized.name_zh}
+                    src={
+                      activeLocalized?.image_path ||
+                      activeRoutineLocalized!.image_path
+                    }
+                    alt={
+                      activeLocalized
+                        ? activeLocalized.name_zh
+                        : activeRoutineLocalized!.title
+                    }
                     className="w-full h-auto object-contain rounded-xl"
                   />
                 )}
@@ -518,7 +776,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </button>
               </div>
 
-              {(modalVisualMode === "animated" || !activeLocalized.image_path) && (
+              {(modalVisualMode === "animated" ||
+                !(
+                  activeLocalized?.image_path ||
+                  activeRoutineLocalized?.image_path
+                )) && (
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -558,9 +820,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div className="rounded-2xl bg-white p-2.5 border border-[#E2DAC8] text-xs space-y-1 max-h-24 overflow-y-auto">
               <p>
                 <strong className="text-[#3D6B59]">{t("lib_breathing")}</strong>
-                {activeLocalized.breathing_cue_zh}
+                {activeLocalized
+                  ? activeLocalized.breathing_cue_zh
+                  : activeRoutineLocalized!.breathing_cue}
               </p>
-              <p className="text-[#555E58]">{activeLocalized.instructions_zh}</p>
+              <p className="text-[#555E58]">
+                {activeLocalized
+                  ? activeLocalized.instructions_zh
+                  : activeRoutineLocalized!.description}
+              </p>
             </div>
           </div>
         </div>

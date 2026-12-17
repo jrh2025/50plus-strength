@@ -140,6 +140,8 @@ pub struct RoutineStep {
     pub duration_sec: u16,
     pub breathing_cue_zh: String,
     pub equipment_zh: String,
+    #[serde(default)]
+    pub image_path: String,
 }
 
 /// 每日課表中的單一動作項目定義

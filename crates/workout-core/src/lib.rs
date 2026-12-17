@@ -288,6 +288,55 @@ mod tests {
         assert!(steps.iter().any(|s| s.routine_id.as_deref() == Some("warmup_march")));
         assert!(steps.iter().any(|s| s.routine_id.as_deref() == Some("cooldown_chest")));
 
+        // 驗證全部 30 項動作（含高階版 10 項）與 6 項暖身／緩和皆帶有原圖路徑
+        let exercises = catalog::all_exercises();
+        assert_eq!(exercises.len(), 30);
+        for ex in &exercises {
+            assert!(
+                ex.image_path.starts_with("/assets/exercises/") && ex.image_path.ends_with(".webp"),
+                "動作 {} 缺少原圖路徑",
+                ex.id
+            );
+        }
+        for r in catalog::standard_warmup_steps()
+            .into_iter()
+            .chain(catalog::standard_cooldown_steps())
+        {
+            assert!(
+                r.image_path.starts_with("/assets/exercises/") && r.image_path.ends_with(".webp"),
+                "暖身/緩和步驟 {} 缺少原圖路徑",
+                r.id
+            );
+        }
+
+        // 驗證跟練步驟中暖身、高階主動作與緩和步驟皆正確帶入 image_path
+        let warmup_step = steps
+            .iter()
+            .find(|s| s.routine_id.as_deref() == Some("warmup_march"))
+            .expect("應含 warmup_march");
+        assert_eq!(
+            warmup_step.image_path.as_deref(),
+            Some("/assets/exercises/warmup_march.webp")
+        );
+
+        let expert_step = steps
+            .iter()
+            .find(|s| s.exercise_id.as_deref() == Some("expert_01"))
+            .expect("應含 expert_01");
+        assert_eq!(
+            expert_step.image_path.as_deref(),
+            Some("/assets/exercises/expert_01.webp")
+        );
+
+        let cooldown_step = steps
+            .iter()
+            .find(|s| s.routine_id.as_deref() == Some("cooldown_chest"))
+            .expect("應含 cooldown_chest");
+        assert_eq!(
+            cooldown_step.image_path.as_deref(),
+            Some("/assets/exercises/cooldown_chest.webp")
+        );
+
         // 驗證不含 linked_tracks / active_music_id 的舊版 v1 備份仍能向下相容解析
         let legacy_json = r#"{
           "schema_version": 1,

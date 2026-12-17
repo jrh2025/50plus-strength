@@ -24,6 +24,19 @@ interface LocalizedRoutineText {
   equipment: string;
 }
 
+export interface LibraryRoutineItem {
+  id: string;
+  order_no: number;
+  phase: "warmup" | "cooldown";
+  title: string;
+  description: string;
+  breathing_cue: string;
+  equipment: string;
+  duration_sec: number;
+  safety_tip: string;
+  image_path: string;
+}
+
 const EXERCISE_TRANSLATIONS: Record<
   "en" | "ja" | "zh-CN",
   Record<string, LocalizedExerciseText>
@@ -1339,12 +1352,135 @@ export function localizeWorkoutStep(
         side_label: sideLabel,
         instructions_zh: loc.instructions_zh,
         breathing_cue_zh: loc.breathing_cue_zh,
-        safety_tip_zh: loc.safety_tip_zh,
+    safety_tip_zh: step.safety_tip_zh,
       };
     }
   }
 
   return step;
+}
+
+const BASE_ROUTINES: Array<{
+  id: string;
+  order_no: number;
+  phase: "warmup" | "cooldown";
+  duration_sec: number;
+  image_path: string;
+  zhTw: LocalizedRoutineText;
+}> = [
+  {
+    id: "warmup_march",
+    order_no: 1,
+    phase: "warmup",
+    duration_sec: 60,
+    image_path: "/assets/exercises/warmup_march.webp",
+    zhTw: {
+      title: "原地輕鬆踏步",
+      desc: "雙手自然擺動、抬膝原地輕鬆踏步，喚醒下肢循環與微升體溫。",
+      breathing: "保持自然微笑深呼吸",
+      equipment: "徒手",
+    },
+  },
+  {
+    id: "warmup_shoulder",
+    order_no: 2,
+    phase: "warmup",
+    duration_sec: 60,
+    image_path: "/assets/exercises/warmup_shoulder.webp",
+    zhTw: {
+      title: "繞肩 10 圈放鬆",
+      desc: "雙肩向前、向後各緩慢畫大圈 10 圈，潤滑肩關節並打開胸口。",
+      breathing: "向上吸氣、向後下沉吐氣",
+      equipment: "徒手",
+    },
+  },
+  {
+    id: "warmup_ankle_leg",
+    order_no: 3,
+    phase: "warmup",
+    duration_sec: 60,
+    image_path: "/assets/exercises/warmup_ankle_leg.webp",
+    zhTw: {
+      title: "扶椅腳踝轉圈與輕微踢腿",
+      desc: "雙手輕扶椅背，左右腳踝各順逆時針轉圈後，往前輕微踢腿活絡膝蓋。",
+      breathing: "節奏放慢，保持順暢呼吸",
+      equipment: "穩固椅子",
+    },
+  },
+  {
+    id: "cooldown_calf",
+    order_no: 1,
+    phase: "cooldown",
+    duration_sec: 50,
+    image_path: "/assets/exercises/cooldown_calf.webp",
+    zhTw: {
+      title: "雙手扶牆伸展小腿",
+      desc: "雙手扶牆呈弓箭步，後腳腳跟踩實地板，感受小腿後側溫和拉伸（左右各 25 秒）。",
+      breathing: "深吸氣、緩慢吐氣放鬆肌肉",
+      equipment: "平整牆面",
+    },
+  },
+  {
+    id: "cooldown_glute",
+    order_no: 2,
+    phase: "cooldown",
+    duration_sec: 50,
+    image_path: "/assets/exercises/cooldown_glute.webp",
+    zhTw: {
+      title: "坐姿輕輕抱膝伸展臀部",
+      desc: "坐在穩固椅子上，輪流將單膝輕輕抱向胸口，舒緩臀部與下背緊繃（左右各 25 秒）。",
+      breathing: "吐氣時輕輕往內帶一點即可",
+      equipment: "穩固椅子",
+    },
+  },
+  {
+    id: "cooldown_chest",
+    order_no: 3,
+    phase: "cooldown",
+    duration_sec: 50,
+    image_path: "/assets/exercises/cooldown_chest.webp",
+    zhTw: {
+      title: "雙手背後互扣擴胸",
+      desc: "站姿或坐姿挺胸，雙手在背後輕輕互扣向下延伸，打開胸口與肩膀前側。",
+      breathing: "大口吸氣擴胸，慢慢吐氣放鬆",
+      equipment: "徒手",
+    },
+  },
+];
+
+export function getLocalizedRoutines(lang: AppLanguage): LibraryRoutineItem[] {
+  return BASE_ROUTINES.map((item) => {
+    const tr = lang === "zh-TW" ? item.zhTw : ROUTINE_TRANSLATIONS[lang]?.[item.id] ?? item.zhTw;
+    const safetyTip =
+      item.phase === "warmup"
+        ? lang === "en"
+          ? "Move gently and never rush; stop if anything hurts."
+          : lang === "ja"
+          ? "無理をせずゆっくりと体を温めましょう。"
+          : lang === "zh-CN"
+          ? "动作柔和不求快，感受关节微微发热即可。"
+          : "動作柔和不求快，感受關節微微發熱即可。"
+        : lang === "en"
+        ? "Stretch only to mild tension, never bounce."
+        : lang === "ja"
+        ? "痛気持ちいい範囲で伸ばし、反動をつけないこと。"
+        : lang === "zh-CN"
+        ? "拉伸到“微紧但不刺痛”的程度即可，切勿弹震硬拉。"
+        : "伸展到「微緊但不刺痛」的程度即可，切勿彈震硬拉。";
+
+    return {
+      id: item.id,
+      order_no: item.order_no,
+      phase: item.phase,
+      title: tr.title,
+      description: tr.desc,
+      breathing_cue: tr.breathing,
+      equipment: tr.equipment,
+      duration_sec: item.duration_sec,
+      safety_tip: safetyTip,
+      image_path: item.image_path,
+    };
+  });
 }
 
 export function localizeSideBadge(
