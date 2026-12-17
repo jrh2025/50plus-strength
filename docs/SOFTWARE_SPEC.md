@@ -1,8 +1,8 @@
 # 50+ 居家徒手肌力訓練 — 軟體規格書（Software Specification）
 
-**文件版本**：v1.0  
+**文件版本**：v1.1  
 **對應軟體版本**：`Strength50Plus` v0.1.0（Android Package：`com.strength50plus.app`）  
-**最後更新日期**：2026-12-16
+**最後更新日期**：2026-12-17
 
 ---
 
@@ -43,8 +43,8 @@ flowchart TD
 | **前端介面** | React 19 + TypeScript 5.7 + Tailwind CSS v4 | 行動端優先單欄式介面、語音／計時跟練播放器、60fps SVG 動作動畫 |
 | **核心運算引擎** | Rust (`crates/workout-core`, `crates/workout-wasm`) | 30 項動作主檔、7 日課表排程、步驟編譯、關節保護分析、統計與 JSON 備份校驗 |
 | **本機資料儲存** | IndexedDB（`idb` v8，`strength50plus_db` v2） | 離線保存個人設定、運動紀錄、關節回饋與本機匯入之音檔 Blob，支援持久化請求 |
-| **原生容器與打包** | Tauri v2 + Android SDK (`minSdk 24`, `targetSdk 37`) | 打包為瘦身版 `arm64-v8a` (`aarch64`) APK（約 `5.98 MiB`） |
-| **PWA 與離線快取** | `vite-plugin-pwa` (Workbox `generateSW`) | 預快取 HTML/JS/CSS/WebP/WASM 靜態資源（上限 5 MB／檔），支援離線安裝 |
+| **原生容器與打包** | Tauri v2 + Android SDK (`minSdk 24`, `targetSdk 37`) | 打包為瘦身版 `arm64-v8a` (`aarch64`) APK（含 6 首內建音訊約 `30.17 MiB`；純程式核心約 `5.98 MiB`） |
+| **PWA 與離線快取** | `vite-plugin-pwa` (Workbox `generateSW`) | 預快取靜態資源，並為 `/music/*.mp3` 設定 `CacheFirst` 離線音訊快取 |
 | **音訊與語音** | Web Speech API / Web Audio API / Android `TextToSpeech` + `AudioTrack` + `MediaPlayer` | 四語教練語音播報、節拍與 3-2-1 倒數提示音、低音量背景配樂 |
 
 ---
@@ -70,8 +70,9 @@ flowchart TD
 - `voice_enabled`：`true`、`voice_rate`：`0.95`
 - `metronome_enabled`：`true`
 - `language`：`"zh-TW"`（可選 `"zh-TW"` / `"en"` / `"ja"` / `"zh-CN"`）
-- `favorite_songs`：預設 `["甜蜜蜜", "望春風", "月亮代表我的心", "快樂頌（輕快演奏版）"]`
-- `linked_tracks`：`[]`、`active_music_id`：`null`
+- `favorite_songs`：預設 `[]`（使用者可自行新增常用歌名，讀取舊設定時透過 `LEGACY_DEFAULT_SONGS` 自動清除舊版預設曲目）
+- `linked_tracks`：`[]`（另外於 [builtinMusic.ts](file:///c:/Users/USER/50+Bodyweight-Strength-Training/src/core/builtinMusic.ts) 固定提供 6 首 `source_type: "builtin"` 內建專屬曲目）
+- `active_music_id`：預設 `"builtin_standing_tall"`（`Standing Tall`）
 
 ---
 
@@ -94,8 +95,8 @@ flowchart TD
 | 10 | 核心與平衡 | 死蟲式（仰躺版） (`basic_10`) | 慢速登山者 (`adv_10`) | 交叉慢速登山者 (`expert_10`) | `lower_back` / `wrist` / `shoulder` |
 
 #### 暖身與緩和伸展步驟（6 項）
-- **暖身暖機（3 項）**：`warmup_march`（原地輕鬆踏步 60 秒）、`warmup_shoulder`（繞肩 10 圈放鬆 45 秒）、`warmup_ankle_leg`（扶椅腳踝轉圈與輕微踢腿 60 秒）。
-- **緩和伸展（3 項）**：`cooldown_calf`（雙手扶牆伸展小腿 45 秒）、`cooldown_glute`（坐姿輕輕抱膝伸展臀部 45 秒）、`cooldown_chest`（雙手背後互扣擴胸 45 秒）。
+- **暖身暖機（3 項）**：`warmup_march`（原地輕鬆踏步 60 秒）、`warmup_shoulder`（繞肩 10 圈放鬆 60 秒）、`warmup_ankle_leg`（扶椅腳踝轉圈與輕微踢腿 60 秒）。
+- **緩和伸展（3 項）**：`cooldown_calf`（雙手扶牆伸展小腿 50 秒）、`cooldown_glute`（坐姿輕輕抱膝伸展臀部 50 秒）、`cooldown_chest`（雙手背後互扣擴胸 50 秒）。
 
 ### FR-02：七日課表排程與自適應調整（`planner.rs`）
 - **週課表分佈**：
@@ -111,7 +112,7 @@ flowchart TD
 - 進入每個主動作前提供可跳過之 **3-2-1 預備倒數** 與語音提示。
 - 次數型動作支援 **倒數模式（還剩幾下）** 與 **累計模式（已做幾下）** 切換，並可切換「自動報數」或「自己數」。
 - 計時型動作（靜態維持／暖身／緩和）提供最後 5 秒提示與 **+10 秒挑戰**（靜態維持限定）；休息階段提供 **+15 秒** 與 **準備好了**。
-- **60fps 程式化動態示範**：所有 30 項動作與 6 項暖身／伸展皆具 SVG 關節動畫，支援單邊鏡像翻轉（左／右側執行）與雙半週期左右交替徽章；並支援於動態示範與手冊原圖（`basic_01..10`, `adv_01..10`）之間即時切換。
+- **60fps 精細繪本動態示範與放大檢視**：所有 30 項動作與 6 項暖身／伸展皆具高細節 SVG 關節動畫（含肌肉發力暈光、姿勢虛線基準線、動態箭頭與鞋／手掌／關節細節），支援單邊鏡像翻轉與雙半週期左右交替徽章，並可於動態示範與手冊原圖（`basic_01..10`, `adv_01..10`）間即時切換；在 `LibraryView` 動作圖鑑提供全螢幕放大燈箱，支援 **100%～250%（1x–2.5x）自由縮放**（動態示範＆手冊原圖雙模式）以及 **0.5x 慢動作／暫停** 檢視。
 - 訓練進行期間透過 `wakeLock` 請求螢幕保持常亮（Web Wake Lock API / Android `FLAG_KEEP_SCREEN_ON`）。
 
 ### FR-04：智慧關節保護機制
@@ -121,13 +122,15 @@ flowchart TD
 
 ### FR-05：語音教練與柔和節拍音效
 - **Web 瀏覽器**：透過 `window.speechSynthesis` 依據當前語系挑選語音引擎；Android WebView 環境優先透過 `AndroidNativeBridge.speakWithLang(text, rate, interrupt, langTag)` 呼叫系統原生 `TextToSpeech`。
-- **節拍與提示音**：優先使用 Web Audio API 合成柔和雙耳／正弦波提示音，若瀏覽器禁止音效時則於 Android 透過 `AudioTrack` 備援發聲（`playTone`）。
+- **高對比節拍控制與全階段提示音**：播放器頂部「節拍」按鈕採用與「語音」一致的高對比樣式（啟用時深鼠尾草綠底 `#3D6B59` 白字搭配 `Bell` 圖示、關閉時白底深灰字搭配 `BellOff` 圖示）；除主訓練計數拍點、換邊雙音與完組和弦外，**暖身暖機**（踏步每秒輕拍／繞肩轉踝每 2 秒輕拍）與**緩和伸展**（每 3 秒舒緩呼吸輕拍）亦透過 `playGentlePulse()` 播放柔和節拍。優先使用 Web Audio API 合成，Android 端亦可透過 `AudioTrack` 備援發聲（`playTone`）。
 
-### FR-06：常聽歌曲播放下拉選單與手機音樂整合
-- **首頁即時選曲播放**：[TodayView.tsx](file:///c:/Users/USER/50+Bodyweight-Strength-Training/src/components/TodayView.tsx) 的「運動配樂」卡片提供 `<select>` 下拉選單，將歌曲分組呈現：
-  1. `手機本機音樂（可直接播放）`（來自 `linked_tracks`，可於背景低音量播放，Android 端透過 `MediaPlayer` 支援系統 SAF `ACTION_OPEN_DOCUMENT` 永久讀取權限）
-  2. `我的常用運動歌單（點擊開啟音樂）`（來自 `favorite_songs`，可一鍵開啟手機音樂 App 或搜尋 YouTube 播放）
-- 選曲狀態會於單次訓練流程中跨頁面同步至播放器與課後打卡彈窗。
+### FR-06：內建 6 首運動音樂、下拉選單與手機音樂整合
+- **內建專屬配樂（6 首）**：置於 `public/music/`（對應原始素材 `music/`），包含 `Standing Tall`、`Velvet Morning Stride`、`Cedar Tides`、`Spine of the Oak`、`Breathe Out the Heavy Light` 與 `Between the Floorboards`（`source_type: "builtin"`），開箱即點即播並於運動時低音量背景循環。
+- **首頁即時選曲播放**：[TodayView.tsx](file:///c:/Users/USER/50+Bodyweight-Strength-Training/src/components/TodayView.tsx) 的「運動配樂」卡片提供 `<select>` 下拉選單，將曲目依序分組呈現：
+  1. `內建運動專屬音樂（可直接播放）`（6 首內建 MP3）
+  2. `手機本機音樂（可直接播放）`（來自 `linked_tracks`，Android 端透過 `MediaPlayer` 支援 SAF `ACTION_OPEN_DOCUMENT` 永久權限）
+  3. `我的常用運動歌單（點擊開啟音樂）`（來自使用者自訂 `favorite_songs`，可一鍵開啟手機音樂 App 或搜尋播放）
+- 選曲狀態會於單次訓練流程中跨頁面同步至播放器與課後打卡彈窗；「個人設定」頁亦提供內建 6 首試播與預設配樂指定。
 
 ### FR-07：進度統計、智慧升級建議與 LINE 打卡圖卡
 - 統計演算邏輯定義於 [analytics.rs](file:///c:/Users/USER/50+Bodyweight-Strength-Training/crates/workout-core/src/analytics.rs)：
@@ -179,7 +182,7 @@ flowchart TD
 2. **觸控無障礙標準**：所有主要操作按鈕皆套用 `.btn-senior`（`min-height: 52px`），搭配可調三段基礎字體大小。
 3. **Android APK 瘦身與安全策略**：
    - Rust Release Profile：`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"`。
-   - Android Gradle Release 啟用 R8 壓縮混淆，並透過 `proguard-rules.pro` 保留 `MainActivity$AndroidNativeBridge` 及 `@JavascriptInterface` 方法；僅編譯 `aarch64` (`arm64-v8a`) 目標，實測已簽章發行檔 [50plus-strength-arm64.apk](file:///c:/Users/USER/50+Bodyweight-Strength-Training/release/50plus-strength-arm64.apk) 為 **6,269,533 bytes（約 5.98 MiB）**。
+   - Android Gradle Release 啟用 R8 壓縮混淆，並透過 `proguard-rules.pro` 保留 `MainActivity$AndroidNativeBridge` 及 `@JavascriptInterface` 方法；僅編譯 `aarch64` (`arm64-v8a`) 目標。在不含音訊前純程式 APK 約 `5.98 MiB`；納入 6 首高音質離線運動 MP3（約 `24.2 MiB`）後，完整實測已簽章發行檔 [50plus-strength-arm64.apk](file:///c:/Users/USER/50+Bodyweight-Strength-Training/release/50plus-strength-arm64.apk) 為 **31,631,965 bytes（約 30.17 MiB）**。
 4. **品質驗證基準**：
    - Rust 核心具備 7 項單元測試涵蓋動作對照、週課表、快速版循環、單邊展開、關節保護、進度統計與備份相容性。
    - 支援完整離線 PWA 與 IndexedDB 持久化運作，零雲端帳號或強制網路連線需求。

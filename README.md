@@ -1,6 +1,6 @@
 # 50+ 居家徒手肌力訓練（50+ Bodyweight Strength Training）
 
-專為 **50+ 中高齡與樂齡族群** 打造的離線互動式居家徒手肌力訓練系統，支援 **Mobile-First PWA** 與 **Tauri v2 Android 原生應用（僅約 5.98 MiB）**。以科學化漸進課表為基礎，結合 **Rust / WebAssembly 核心引擎**、**60fps 動態關節示範**、**四國語言語音教練** 與 **本機隱私儲存（IndexedDB）**，讓長輩在安全、無壓力的環境中養成規律肌力習慣。
+專為 **50+ 中高齡與樂齡族群** 打造的離線互動式居家徒手肌力訓練系統，支援 **Mobile-First PWA** 與 **Tauri v2 Android 原生應用（含內建 6 首專屬運動音樂約 30.17 MiB）**。以科學化三階漸進課表為基礎，結合 **Rust / WebAssembly 核心引擎**、**60fps 精細繪本動態關節示範（支援 250% 放大與 0.5x 慢動作）**、**四國語言語音教練與全階段節拍** 以及 **本機隱私儲存（IndexedDB）**，讓長輩在安全、無壓力的環境中養成規律肌力習慣。
 
 [![Platform](https://img.shields.io/badge/Platform-Android%20APK%20%7C%20PWA-3D6B59)](#快速體驗與下載)
 [![Core](https://img.shields.io/badge/Core-Rust%20%2B%20WASM-B85A3A)](#系統架構)
@@ -13,16 +13,17 @@
 
 | 文件 | 說明與適用對象 | 連結 |
 | :--- | :--- | :--- |
+| **完整三階訓練手冊** | 完整收錄基礎＋進階＋高階 30 項動作圖文解析、暖身緩和、三週課表與升降階地圖（12 頁 A4） | [50+ 居家徒手肌力訓練手冊（基礎版+進階版+高階版）.pdf](50%2B%20%E5%B1%85%E5%AE%B6%E5%BE%92%E6%89%8B%E8%82%8C%E5%8A%9B%E8%A8%93%E7%B7%B4%E6%89%8B%E5%86%8A%EF%BC%88%E5%9F%BA%E7%A4%8E%E7%89%88%2B%E9%80%B2%E9%9A%8E%E7%89%88%2B%E9%AB%98%E9%9A%8E%E7%89%88%EF%BC%89.pdf) |
 | **軟體規格書** | 系統分層架構、IndexedDB 資料模型、30 項動作對照表、8 項 WASM API 與 Android 橋接契約 | [docs/SOFTWARE_SPEC.md](docs/SOFTWARE_SPEC.md) |
 | **設計理念** | 樂齡視覺心理、防憋氣呼吸設計、反焦慮連續達標機制與 Rust + WASM 技術選型思考 | [docs/DESIGN_PHILOSOPHY.md](docs/DESIGN_PHILOSOPHY.md) |
-| **使用手冊** | Android APK / PWA 安裝步驟、首頁音樂選單、跟練播放器、LINE 打卡圖卡與換機備份教學 | [docs/USER_MANUAL.md](docs/USER_MANUAL.md) |
-| **原訓練手冊** | 原始教材參考文件（基礎版與進階加強版） | [50+ 居家徒手肌力訓練手冊（基礎版與進階加強版）.pdf](50%2B%20%E5%B1%85%E5%AE%B6%E5%BE%92%E6%89%8B%E8%82%8C%E5%8A%9B%E8%A8%93%E7%B7%B4%E6%89%8B%E5%86%8A%EF%BC%88%E5%9F%BA%E7%A4%8E%E7%89%88%E8%88%87%E9%80%B2%E9%9A%8E%E5%8A%A0%E5%BC%B7%E7%89%88%EF%BC%89.pdf) |
+| **使用手冊** | Android APK / PWA 安裝步驟、內建音樂選單、圖鑑放大檢視、LINE 打卡圖卡與換機備份教學 | [docs/USER_MANUAL.md](docs/USER_MANUAL.md) |
+| **原版參考手冊** | 早期基礎版與進階加強版原始教材（8 頁） | [50+ 居家徒手肌力訓練手冊（基礎版與進階加強版）.pdf](50%2B%20%E5%B1%85%E5%AE%B6%E5%BE%92%E6%89%8B%E8%82%8C%E5%8A%9B%E8%A8%93%E7%B7%B4%E6%89%8B%E5%86%8A%EF%BC%88%E5%9F%BA%E7%A4%8E%E7%89%88%E8%88%87%E9%80%B2%E9%9A%8E%E5%8A%A0%E5%BC%B7%E7%89%88%EF%BC%89.pdf) |
 
 ---
 
 ## 📱 快速體驗與下載
 
-- **Android 安裝檔（Release `aarch64` / `arm64-v8a`）**：[release/50plus-strength-arm64.apk](release/50plus-strength-arm64.apk)（已簽章瘦身版，約 `5.98 MiB`，適用 Android 7.0+）
+- **Android 安裝檔（Release `aarch64` / `arm64-v8a`）**：[release/50plus-strength-arm64.apk](release/50plus-strength-arm64.apk)（已簽章發行版，含 6 首內建運動音樂約 `30.17 MiB`，適用 Android 7.0+）
 - **完全離線運作**：不需註冊帳號、無雲端追蹤，所有運動紀錄、偏好設定與關節回饋皆保存於手機本機 IndexedDB，並支援一鍵匯出 `.json` 備份檔。
 
 ---
@@ -35,18 +36,19 @@
 - **高階挑戰版（10 項）**：保加利亞分腿蹲、慢放單腳踮腳尖、後跨弓箭步提膝、滑步側弓箭步交替、高架單腳臀橋、標準伏地挺身、超人式 Y-T-W 複合背肌、直腿椅緣撐體、動態棒式輪流抬腳、交叉慢速登山者。
 - **週課表智慧編排**：週一二四五分組強化、週六全身循環（另支援 **10 分鐘快速 2 輪循環**）、週三散步／暖身主動恢復、週日修復打卡日。
 
-### 2. 60fps 動態關節示範與換邊鏡像引導
-- 全部 30 項動作與 6 項暖身／伸展皆具即時程式化 SVG 關節動畫，支援「動態示範 ↔ 手冊原圖」一鍵切換。
+### 2. 60fps 精細繪本關節示範 ＋ 動作圖鑑 250% 放大檢視
+- 全部 30 項動作與 6 項暖身／伸展皆採精細繪本級 SVG 關節動畫（具發力肌群光暈、姿勢虛線基準線、動態箭頭、木紋實木椅與鞋手細節），支援「動態示範 ↔ 手冊原圖」一鍵切換。
 - 單邊動作自動拆解為「左側 → 8 秒換邊提示 → 右側」並鏡像翻轉動畫；左右交替動作具備雙半週期動畫與明確換側徽章，扶椅類動作嚴格對齊人物扶椅手勢。
+- **動作圖鑑全螢幕放大燈箱**：支援對動態示範與手冊原圖進行 **100%～250% 自由縮放與滑動捲覽**，並提供 **0.5x 慢動作** 與 **暫停／繼續**，讓初學者清楚看懂每個動作要領。
 
-### 3. 四國語言系統與雙引擎語音教練
+### 3. 四國語言系統與全階段高對比語音／節拍教練
 <a id="多國語言支援"></a>
 - 支援 **繁體中文（`zh-TW`）**、**English（`en`）**、**日本語（`ja`）** 與 **简体中文（`zh-CN`）**。
 - 涵蓋完整介面、30 項動作圖鑑與步驟、動態示範徽章、語音教練播報及打卡圖卡。
-- 播放器內建 **3-2-1 預備倒數**、**呼吸節奏圓環**、**倒數／累計報數切換**、**Web Audio 柔和節拍** 及 Android 原生 `TextToSpeech`（`speakWithLang`）四語播報，不怕無聲或螢幕休眠。
+- 播放器頂部「語音」與「節拍」採用統一的高對比綠底提示（啟用深鼠尾草綠底白字＋圖示、關閉白底灰字）；除 **3-2-1 預備倒數**、**呼吸節奏圓環** 與 **倒數／累計報數** 外，**暖身暖機與緩和伸展階段亦支援柔和節拍提示**，搭配 Android 原生 `TextToSpeech`（`speakWithLang`）四語播報，不怕無聲或螢幕休眠。
 
-### 4. 首頁常聽歌曲下拉選單與手機音樂整合
-- 首頁「運動配樂」卡片提供 **常聽歌曲／手機本機音樂播放下拉選單**，整合本地 MP3 音檔（訓練時低音量背景陪伴）與常用歌單曲名（一鍵開啟手機音樂 App），並自動寫入運動日記。
+### 4. 內建 6 首 50+ 專屬運動音樂 ＋ 手機選曲整合
+- 內建 6 首高音質離線運動音樂（*Standing Tall*、*Velvet Morning Stride*、*Cedar Tides*、*Spine of the Oak*、*Breathe Out the Heavy Light*、*Between the Floorboards*），可於首頁下拉選單或設定頁直接一點即播，並與個人本機 MP3、自訂歌單同步寫入運動日記。
 
 ### 5. 智慧關節保護與溫馨 LINE 打卡圖卡
 - 支援記錄膝蓋、腰背、肩膀、腳踝與手腕微不適：訓練中可一鍵降階或略過；系統將於接下來 **14 天** 排課時主動提供溫和替代動作建議。
@@ -75,18 +77,20 @@ flowchart LR
 ```text
 .
 ├── docs/                    # 軟體規格書、設計理念與使用手冊
+├── music/                   # 6 首專屬 50+ 運動音樂原始音檔
 ├── crates/
 │   ├── workout-core/        # 純 Rust 核心：30 項動作庫、週課表、統計與備份驗證
 │   └── workout-wasm/        # wasm-bindgen 橋接層（編譯輸出至 src/wasm-pkg）
 ├── src/
 │   ├── components/          # UI 元件（TodayView, WorkoutPlayer, LibraryView, HistoryView, SettingsView, AnimatedExerciseVisual）
+│   ├── core/                # 型別定義、builtinMusic 內建音樂清單與 WASM 橋接
 │   ├── i18n/                # 四語系詞庫與動作／步驟轉換
 │   ├── services/            # 語音教練、節拍器、音樂播放、Canvas 圖卡、Wake Lock 與原生橋接
 │   └── storage/             # IndexedDB 持久化儲存轉接層
 ├── src-tauri/               # Tauri v2 與 Android 原生專案（MainActivity.kt 橋接與 R8 規則）
-├── public/                  # 手冊動作插圖（WebP）與 PWA 圖示
-├── scripts/                 # 插圖與圖示處理腳本
-└── release/                 # 已對齊並簽章之瘦身版 Android APK（aarch64）
+├── public/                  # 手冊動作插圖（WebP）、內建 MP3 資產與 PWA 圖示
+├── scripts/                 # 插圖／圖示擷取與完整三階段手冊 PDF 生成腳本
+└── release/                 # 已對齊並簽章之 Android Release APK（aarch64）
 ```
 
 ---
