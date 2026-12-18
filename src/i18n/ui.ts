@@ -277,9 +277,18 @@ const ZH_TW: TranslationDict = {
   set_export_btn: "匯出備份檔",
   set_import_btn: "匯入還原紀錄",
   set_export_ok: "已匯出完整備份檔！建議可存到 LINE Keep 或雲端硬碟。",
+  set_export_ok_file: "已儲存備份檔「{filename}」！建議亦可上傳至 Google 雲端硬碟或 LINE Keep 妥善保存。",
+  set_export_cancelled: "已取消匯出備份檔。",
   set_import_ok: "還原成功！已匯入 {n} 筆運動紀錄。",
   set_export_err: "匯出失敗：{err}",
   set_import_err: "還原失敗：{err}",
+  set_safety_title: "運動安全聲明與隱私保護",
+  set_safety_disclaimer:
+    "本應用程式內容僅供一般居家徒手體能參考，不構成醫療診斷、治療或復健處方。若您有慢性疾病、心血管狀況或近期關節損傷，開始訓練前請先諮詢專業醫師；運動過程如出現尖銳疼痛、頭暈或胸悶請立即停止。",
+  set_privacy_summary:
+    "本應用程式採完全離線設計，您的運動紀錄、關節回饋與偏好設定皆僅儲存於本機裝置，絕不蒐集、追蹤或上傳個人資料至外部伺服器。",
+  set_privacy_link: "查看完整隱私權政策",
+  set_version_label: "版本 v1.0.0",
 
   // Joint areas
   joint_knee: "膝蓋",
@@ -562,9 +571,18 @@ const EN: TranslationDict = {
   set_export_btn: "Export Backup",
   set_import_btn: "Restore Backup",
   set_export_ok: "Backup JSON exported!",
+  set_export_ok_file: "Backup saved as \"{filename}\"!",
+  set_export_cancelled: "Backup export cancelled.",
   set_import_ok: "Restored {n} workout log(s)!",
   set_export_err: "Export failed: {err}",
   set_import_err: "Restore failed: {err}",
+  set_safety_title: "Health Disclaimer & Privacy",
+  set_safety_disclaimer:
+    "This app is for general home fitness guidance only and is not medical advice, diagnosis, or rehabilitation therapy. Please consult a physician before starting if you have chronic conditions or recent joint injuries, and stop immediately if you feel sharp pain or dizziness.",
+  set_privacy_summary:
+    "This app works completely offline. All workout logs, joint feedback, and preferences stay strictly on your device—no personal data is collected, tracked, or uploaded.",
+  set_privacy_link: "View Full Privacy Policy",
+  set_version_label: "Version v1.0.0",
 
   joint_knee: "Knee",
   joint_lower_back: "Lower Back",
@@ -845,9 +863,18 @@ const JA: TranslationDict = {
   set_export_btn: "バックアップ書き出し",
   set_import_btn: "ファイルから復元",
   set_export_ok: "バックアップを書き出しました！",
+  set_export_ok_file: "バックアップ「{filename}」を保存しました！",
+  set_export_cancelled: "バックアップの書き出しをキャンセルしました。",
   set_import_ok: "{n} 件の記録を復元しました！",
   set_export_err: "書き出し失敗：{err}",
   set_import_err: "復元失敗：{err}",
+  set_safety_title: "安全上のご注意とプライバシー",
+  set_safety_disclaimer:
+    "本アプリは一般的な自宅トレーニングの参考情報であり、医療行為やリハビリ処方ではありません。持病や関節の痛みがある場合は開始前に医師へご相談いただき、鋭い痛みやめまいを感じたら直ちに中止してください。",
+  set_privacy_summary:
+    "本アプリは完全オフライン設計です。運動記録・関節メモ・設定はすべて端末内のみに保存され、外部サーバーへ送信・収集されることはありません。",
+  set_privacy_link: "プライバシーポリシーを見る",
+  set_version_label: "バージョン v1.0.0",
 
   joint_knee: "ひざ",
   joint_lower_back: "腰・背中",
@@ -1128,9 +1155,18 @@ const ZH_CN: TranslationDict = {
   set_export_btn: "导出备份文件",
   set_import_btn: "导入还原记录",
   set_export_ok: "已导出完整备份文件！建议存至云盘妥善保管。",
+  set_export_ok_file: "已保存备份文件「{filename}」！建议上传至云盘妥善保管。",
+  set_export_cancelled: "已取消导出备份文件。",
   set_import_ok: "还原成功！已导入 {n} 条运动记录。",
   set_export_err: "导出失败：{err}",
   set_import_err: "还原失败：{err}",
+  set_safety_title: "运动安全声明与隐私保护",
+  set_safety_disclaimer:
+    "本应用内容仅供一般居家徒手体能参考，不构成医疗诊断、治疗或康复处方。如您有慢性疾病、心血管状况或近期关节损伤，开始训练前请先咨询专业医师；运动中如出现尖锐疼痛、头晕或胸闷请立即停止。",
+  set_privacy_summary:
+    "本应用采用完全离线设计，您的运动记录、关节反馈与偏好设置均仅保存在本地设备，绝不收集、追踪或上传个人数据至外部服务器。",
+  set_privacy_link: "查看完整隐私权政策",
+  set_version_label: "版本 v1.0.0",
 
   joint_knee: "膝盖",
   joint_lower_back: "腰背",

@@ -17,13 +17,14 @@
 | **軟體規格書** | 系統分層架構、IndexedDB 資料模型、30 項動作對照表、8 項 WASM API 與 Android 橋接契約 | [docs/SOFTWARE_SPEC.md](docs/SOFTWARE_SPEC.md) |
 | **設計理念** | 樂齡視覺心理、防憋氣呼吸設計、反焦慮連續達標機制與 Rust + WASM 技術選型思考 | [docs/DESIGN_PHILOSOPHY.md](docs/DESIGN_PHILOSOPHY.md) |
 | **使用手冊** | Android APK / PWA 安裝步驟、內建音樂選單、圖鑑放大檢視、LINE 打卡圖卡與換機備份教學 | [docs/USER_MANUAL.md](docs/USER_MANUAL.md) |
+| **隱私權政策** | 離線零資料蒐集說明與運動安全非醫療免責聲明（可供 GitHub Pages 部署） | [docs/privacy-policy.html](docs/privacy-policy.html) |
 | **原版參考手冊** | 早期基礎版與進階加強版原始教材（8 頁） | [50+ 居家徒手肌力訓練手冊（基礎版與進階加強版）.pdf](50%2B%20%E5%B1%85%E5%AE%B6%E5%BE%92%E6%89%8B%E8%82%8C%E5%8A%9B%E8%A8%93%E7%B7%B4%E6%89%8B%E5%86%8A%EF%BC%88%E5%9F%BA%E7%A4%8E%E7%89%88%E8%88%87%E9%80%B2%E9%9A%8E%E5%8A%A0%E5%BC%B7%E7%89%88%EF%BC%89.pdf) |
 
 ---
 
 ## 📱 快速體驗與下載
 
-- **Android 安裝檔（Release `aarch64` / `arm64-v8a`）**：[release/50plus-strength-arm64.apk](release/50plus-strength-arm64.apk)（已簽章發行版，含全套 36 張手冊原圖與 6 首內建運動音樂約 `30.80 MiB`，適用 Android 7.0+）
+- **Android 安裝檔（v1.0.0 正式簽章 `aarch64` / `arm64-v8a`）**：[release/50plus-strength-arm64.apk](release/50plus-strength-arm64.apk)（支援 16 KB 分頁對齊，含全套 36 張手冊原圖與 6 首內建運動音樂約 `30.8 MiB`，適用 Android 7.0+）
 - **完全離線運作**：不需註冊帳號、無雲端追蹤，所有運動紀錄、偏好設定與關節回饋皆保存於手機本機 IndexedDB，並支援一鍵匯出 `.json` 備份檔。
 
 ---

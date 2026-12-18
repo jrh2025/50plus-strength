@@ -3,6 +3,7 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
+  Info,
   Music,
   Pause,
   Play,
@@ -12,11 +13,13 @@ import {
   Upload,
   Volume2,
 } from "lucide-react";
-import type {
-  FontScale,
-  LinkedMusicTrack,
-  UserPreferences,
+import {
+  formatLocalDateIso,
+  type FontScale,
+  type LinkedMusicTrack,
+  type UserPreferences,
 } from "../core/types";
+import { exportBackupViaAndroid } from "../services/nativeBridge";
 import {
   serializeBackupWithCore,
   validateBackupWithCore,
@@ -48,6 +51,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const { lang, t } = useI18n();
   const [newSong, setNewSong] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+  const [exporting, setExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [musicState, setMusicState] = useState<MusicPlayerState>(() =>
     musicPlayer.getState()
@@ -77,16 +81,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleExportBackup = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
       const snapshot = await storage.exportSnapshot();
       const prettyJson = await serializeBackupWithCore(snapshot);
+      const filename = `50plus-backup-${formatLocalDateIso()}.json`;
+
+      const nativeRes = await exportBackupViaAndroid(filename, prettyJson);
+      if (nativeRes !== null) {
+        if (nativeRes.status === "saved" || nativeRes.status === "shared") {
+          setStatusMsg(
+            t("set_export_ok_file", {
+              filename: nativeRes.filename || filename,
+            })
+          );
+        } else if (nativeRes.status === "cancelled") {
+          setStatusMsg(t("set_export_cancelled"));
+        } else {
+          setStatusMsg(
+            t("set_export_err", {
+              err: nativeRes.message || "Unknown error",
+            })
+          );
+        }
+        return;
+      }
+
       const blob = new Blob([prettyJson], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `50plus-backup-${new Date()
-        .toISOString()
-        .slice(0, 10)}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -94,6 +120,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setStatusMsg(t("set_export_ok"));
     } catch (e) {
       setStatusMsg(t("set_export_err", { err: String(e) }));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -529,7 +557,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={handleExportBackup}
-            className="btn-senior rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1.5"
+            disabled={exporting}
+            className="btn-senior rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
           >
             <Download className="w-4 h-4" />
             {t("set_export_btn")}
@@ -546,10 +575,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,application/json"
+          accept=".json,application/json,text/plain,application/octet-stream"
           onChange={handleImportFile}
           className="hidden"
         />
+      </section>
+
+      {/* 運動安全免責聲明與隱私保護 */}
+      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-2.5">
+        <div className="flex items-center gap-2">
+          <Info className="w-5 h-5 text-[#3D6B59]" />
+          <h2 className="text-lg font-extrabold text-[#242926]">
+            {t("set_safety_title")}
+          </h2>
+        </div>
+        <p className="text-xs leading-relaxed text-[#555E58]">
+          {t("set_safety_disclaimer")}
+        </p>
+        <p className="text-xs leading-relaxed text-[#555E58] rounded-2xl bg-[#FAF7F0] p-3 border border-[#E2DAC8]">
+          {t("set_privacy_summary")}
+        </p>
+        <div className="flex items-center justify-between pt-1 text-xs">
+          <a
+            href="https://jrh2025.github.io/50plus-strength/privacy-policy.html"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-[#3D6B59] underline"
+          >
+            {t("set_privacy_link")}
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <span className="font-bold text-[#6D7670]">
+            {t("set_version_label")}
+          </span>
+        </div>
       </section>
     </div>
   );

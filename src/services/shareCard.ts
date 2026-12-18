@@ -1,5 +1,6 @@
 import type { RpeFeeling, WorkoutLog } from "../core/types";
 import type { AppLanguage } from "../i18n/types";
+import { getAndroidBridge, shareImageCardViaAndroid } from "./nativeBridge";
 
 function rpeLabel(rpe: RpeFeeling, lang: AppLanguage): string {
   const map: Record<AppLanguage, Record<RpeFeeling, string>> = {
@@ -240,12 +241,51 @@ export async function renderShareCardBlob(
   });
 }
 
+/** 將 PNG Blob 轉成純 Base64 字串（供 Android 原生橋接傳遞） */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = result.indexOf(",");
+      if (commaIdx >= 0) {
+        resolve(result.slice(commaIdx + 1));
+      } else {
+        reject(new Error("Base64 轉換失敗"));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("讀取圖卡資料失敗"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function shareOrDownloadCard(
   log: WorkoutLog,
   lang: AppLanguage = "zh-TW"
 ): Promise<"shared" | "downloaded"> {
   const blob = await renderShareCardBlob(log, lang);
   const filename = `50plus-strength-${log.date_iso}.png`;
+  const shareTitle = `50+ Strength | ${log.date_iso}`;
+  const shareText = `${log.theme_zh}${
+    log.song_title ? ` - ${log.song_title}` : ""
+  }`;
+
+  const bridge = getAndroidBridge();
+  if (bridge && typeof bridge.shareImageCard === "function") {
+    const base64Png = await blobToBase64(blob);
+    const nativeRes = await shareImageCardViaAndroid(
+      filename,
+      base64Png,
+      shareTitle,
+      shareText
+    );
+    if (nativeRes) {
+      if (nativeRes.status === "shared") return "shared";
+      if (nativeRes.status === "saved") return "downloaded";
+      throw new Error(nativeRes.message || "Android 圖卡分享失敗");
+    }
+  }
+
   const file = new File([blob], filename, { type: "image/png" });
 
   if (
@@ -255,8 +295,8 @@ export async function shareOrDownloadCard(
   ) {
     try {
       await navigator.share({
-        title: `50+ Strength | ${log.date_iso}`,
-        text: `${log.theme_zh}${log.song_title ? ` - ${log.song_title}` : ""}`,
+        title: shareTitle,
+        text: shareText,
         files: [file],
       });
       return "shared";

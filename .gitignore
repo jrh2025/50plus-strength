@@ -14,6 +14,12 @@ src-tauri/gen/android/build/
 src-tauri/gen/android/app/build/
 src-tauri/gen/android/app/src/main/jniLibs/
 *.idsig
+*.aab
+
+# Android 正式版簽章金鑰與密碼設定（切勿提交至版本控制）
+*.jks
+*.keystore
+keystore.properties
 
 # OS & editor junk
 .DS_Store
