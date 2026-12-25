@@ -371,4 +371,105 @@ mod tests {
         let reparsed = validate_backup_json(&serialized).expect("反序列化應成功");
         assert_eq!(reparsed.preferences.user_nickname, "阿華");
     }
+
+    #[test]
+    fn basic_tier_joint_protection_and_side_switch_6s() {
+        let feedback = vec![JointFeedback {
+            id: "jf_b1".to_string(),
+            date_iso: "2026-12-25".to_string(),
+            area: JointArea::Knee,
+            severity: 1,
+            exercise_id: Some("basic_01".to_string()),
+            note: "膝蓋微痠".to_string(),
+        }];
+        let plan = build_day_plan(&BuildDayPlanRequest {
+            tier: DifficultyTier::Basic,
+            day: DayOfWeek::Mon,
+            quick_mode: false,
+            onboarding_two_week_mode: true,
+            exercise_overrides: HashMap::new(),
+            recent_joint_feedback: feedback,
+        });
+        assert!(
+            !plan.joint_suggestions.is_empty(),
+            "基礎版遇到關節不適也應提供溫和保護提示"
+        );
+        assert!(plan
+            .joint_suggestions
+            .iter()
+            .all(|s| s.original_exercise_id == s.suggested_exercise_id));
+
+        let steps = compile_workout_steps(&plan);
+        let side_step = steps
+            .iter()
+            .find(|s| s.step_type == WorkoutStepType::SideSwitch)
+            .expect("週一應包含單邊換邊步驟");
+        assert_eq!(side_step.target_seconds, 6);
+    }
+
+    #[test]
+    fn strict_iso_date_validation() {
+        assert!(planner::parse_iso_date_to_days("2024-02-29").is_some());
+        assert!(planner::parse_iso_date_to_days("2025-02-29").is_none());
+        assert!(planner::parse_iso_date_to_days("2026-02-31").is_none());
+        assert!(planner::parse_iso_date_to_days("2026-04-31").is_none());
+        assert!(planner::parse_iso_date_to_days("2026-13-01").is_none());
+        assert!(planner::parse_iso_date_to_days("2026-2-5").is_none());
+    }
+
+    #[test]
+    fn validate_backup_rejects_tampered_payloads() {
+        // 錯誤 app_name
+        let wrong_app = r#"{"schema_version":1,"app_name":"other-app","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(wrong_app).is_err());
+
+        // 異常 voice_rate
+        let bad_rate = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":99.0,"metronome_enabled":true},"workout_logs":[],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(bad_rate).is_err());
+
+        // 非法 language
+        let bad_lang = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true,"language":"xx-YY"},"workout_logs":[],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(bad_lang).is_err());
+
+        // 外部 https linked_track
+        let bad_track = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true,"linked_tracks":[{"id":"t1","title":"evil","source_type":"android_uri","uri_or_key":"https://evil.example/a.mp3"}]},"workout_logs":[],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(bad_track).is_err());
+
+        // 重複 ID / 超大時長 / 未來日期 / 非法嚴重度
+        let bad_log_dur = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[{"id":"dup","date_iso":"2026-12-25","completed_at":"2026-12-25T00:00:00Z","tier":"basic","day_of_week":"fri","theme_zh":"t","quick_mode":false,"duration_sec":4294967295,"rpe":"easy"}],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(bad_log_dur).is_err());
+
+        let dup_log = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[{"id":"dup","date_iso":"2026-12-25","completed_at":"2026-12-25T00:00:00Z","tier":"basic","day_of_week":"fri","theme_zh":"t","quick_mode":false,"duration_sec":600,"rpe":"easy"},{"id":"dup","date_iso":"2026-12-24","completed_at":"2026-12-24T00:00:00Z","tier":"basic","day_of_week":"thu","theme_zh":"t","quick_mode":false,"duration_sec":600,"rpe":"easy"}],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(dup_log).is_err());
+
+        let future_log = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[{"id":"f1","date_iso":"2027-01-10","completed_at":"2027-01-10T00:00:00Z","tier":"basic","day_of_week":"sun","theme_zh":"t","quick_mode":false,"duration_sec":600,"rpe":"easy"}],"joint_feedback":[]}"#;
+        assert!(validate_backup_json(future_log).is_err());
+
+        let bad_sev = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-25T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[],"joint_feedback":[{"id":"j1","date_iso":"2026-12-25","area":"knee","severity":255,"exercise_id":null,"note":""}]}"#;
+        assert!(validate_backup_json(bad_sev).is_err());
+    }
+
+    #[test]
+    fn future_logs_do_not_inflate_weekly_stats() {
+        let future_log = WorkoutLog {
+            id: "future_1".to_string(),
+            date_iso: "2026-12-30".to_string(),
+            completed_at: "2026-12-30T08:00:00Z".to_string(),
+            tier: DifficultyTier::Basic,
+            day_of_week: DayOfWeek::Wed,
+            theme_zh: "未來測試".to_string(),
+            quick_mode: false,
+            duration_sec: 600,
+            rpe: RpeFeeling::Easy,
+            song_title: String::new(),
+            notes: String::new(),
+            completed_exercises: vec![],
+            downgraded_exercise_ids: vec![],
+            rest_checklist: vec![],
+            user_nickname: String::new(),
+        };
+        let stats = compute_progress_stats(&[future_log], &[], "2026-12-25");
+        assert_eq!(stats.this_week_sessions, 0);
+        assert_eq!(stats.consecutive_active_weeks, 0);
+    }
 }

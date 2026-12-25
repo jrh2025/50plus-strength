@@ -40,6 +40,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     formatLocalDateIso(new Date())
   );
   const [shareMsg, setShareMsg] = useState("");
+  const [pendingDeleteLog, setPendingDeleteLog] = useState<WorkoutLog | null>(
+    null
+  );
 
   const year = cursorDate.getFullYear();
   const month = cursorDate.getMonth(); // 0-11
@@ -332,7 +335,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDeleteLog(log.id)}
+                    onClick={() => setPendingDeleteLog(log)}
                     className="rounded-xl bg-white border border-[#E2DAC8] py-2 px-3 text-sm font-bold text-[#9CA3AF] hover:text-[#B85A3A]"
                     aria-label="Delete"
                   >
@@ -373,6 +376,47 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </ul>
         )}
       </section>
+
+      {/* 刪除運動紀錄確認對話框 */}
+      {pendingDeleteLog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 space-y-4 shadow-2xl border border-[#E2DAC8]">
+            <h3 className="text-xl font-extrabold text-[#242926]">
+              {t("hist_delete_title")}
+            </h3>
+            <p className="text-sm text-[#555E58] leading-relaxed">
+              {t("hist_delete_desc", {
+                date: pendingDeleteLog.date_iso,
+                theme: pendingDeleteLog.theme_zh,
+              })}
+            </p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteLog(null)}
+                className="btn-senior flex-1 rounded-2xl bg-[#F3EFE4] text-[#242926] font-bold text-sm"
+              >
+                {t("hist_delete_cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetId = pendingDeleteLog.id;
+                  setPendingDeleteLog(null);
+                  await onDeleteLog(targetId);
+                }}
+                className="btn-senior flex-1 rounded-2xl bg-[#B85A3A] text-white font-bold text-sm"
+              >
+                {t("hist_delete_ok")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -589,46 +589,53 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </section>
 
           {/* 關節保護主動提醒卡 */}
-          {localizedPlan.joint_suggestions.length > 0 && (
-            <section className="rounded-3xl bg-[#FFF6EC] border border-[#E8B888] p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <ShieldAlert className="w-7 h-7 text-[#B85A3A] shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="font-bold text-lg text-[#7C3419]">
-                    {t("joint_alert_title")}
-                  </h3>
-                  <p className="text-sm text-[#6B4226] mt-0.5">
-                    {t("joint_alert_desc", {
-                      n: localizedPlan.joint_suggestions.length,
-                    })}
-                  </p>
+          {localizedPlan.joint_suggestions.length > 0 && (() => {
+            const replaceableCount = localizedPlan.joint_suggestions.filter(
+              (s) => s.suggested_exercise_id !== s.original_exercise_id
+            ).length;
+            return (
+              <section className="rounded-3xl bg-[#FFF6EC] border border-[#E8B888] p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <ShieldAlert className="w-7 h-7 text-[#B85A3A] shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="font-bold text-lg text-[#7C3419]">
+                      {t("joint_alert_title")}
+                    </h3>
+                    <p className="text-sm text-[#6B4226] mt-0.5">
+                      {replaceableCount > 0
+                        ? t("joint_alert_desc", { n: replaceableCount })
+                        : t("joint_alert_basic_desc")}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <ul className="space-y-1.5 text-sm text-[#242926] bg-white/80 rounded-2xl p-3">
-                {localizedPlan.joint_suggestions.map((s) => (
-                  <li
-                    key={s.original_exercise_id}
-                    className="flex items-center justify-between"
+                <ul className="space-y-1.5 text-sm text-[#242926] bg-white/80 rounded-2xl p-3">
+                  {localizedPlan.joint_suggestions.map((s) => (
+                    <li
+                      key={s.original_exercise_id}
+                      className="flex items-center justify-between"
+                    >
+                      <span>
+                        {t("joint_alert_item", {
+                          area: s.area_label_zh,
+                          orig: s.original_name_zh,
+                          sug: s.suggested_name_zh,
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {replaceableCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onApplyAllJointProtections}
+                    className="btn-senior w-full rounded-2xl bg-[#B85A3A] text-white font-bold text-base py-3 shadow-sm hover:opacity-95"
                   >
-                    <span>
-                      {t("joint_alert_item", {
-                        area: s.area_label_zh,
-                        orig: s.original_name_zh,
-                        sug: s.suggested_name_zh,
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={onApplyAllJointProtections}
-                className="btn-senior w-full rounded-2xl bg-[#B85A3A] text-white font-bold text-base py-3 shadow-sm hover:opacity-95"
-              >
-                {t("joint_alert_apply")}
-              </button>
-            </section>
-          )}
+                    {t("joint_alert_apply")}
+                  </button>
+                )}
+              </section>
+            );
+          })()}
 
           {/* 週三恢復日專屬介面 */}
           {localizedPlan.mode === "active_recovery" && (

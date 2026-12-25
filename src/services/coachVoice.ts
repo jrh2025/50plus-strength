@@ -138,6 +138,7 @@ export interface AndroidTtsStatus {
   ready: boolean;
   supported: boolean;
   missingData: boolean;
+  initFailed?: boolean;
   enginePackage: string;
   engineLabel: string;
   hasGoogleTts: boolean;

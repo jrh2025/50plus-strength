@@ -149,6 +149,9 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
   const startedAtRef = useRef<number>(initialStartedAt ?? Date.now());
   const halfwaySpokenRef = useRef<boolean>(false);
   const lastFiveSpokenRef = useRef<boolean>(false);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
+  const lastAdvancedKeyRef = useRef<string | null>(null);
+  const pausedBeforeModalRef = useRef<boolean>(false);
   const stepResultsRef = useRef<Record<string, StepCompletionRecord>>(
     initialStepResults ? { ...initialStepResults } : {}
   );
@@ -178,6 +181,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
     metronomeAudio.unlock();
     void wakeLock.acquire();
     return () => {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
       void wakeLock.release();
       coachVoice.stop();
     };
@@ -352,12 +359,21 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
     return order.map((id) => map[id]);
   };
 
-  // 嚴格逐格退回正前一個步驟（含休息／換邊畫面），並清除受影響步驟之完成標記
+  // 切換或離開步驟時清理自動前進計時器與重入鎖
+  const clearAutoAdvanceTimer = () => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  };
+
+  // 嚴格逐格退回正前一個步驟（保留原本暫停狀態，避免誤解除暫停讓長輩措手不及）
   const goToPrevious = () => {
     if (currentIndex <= 0) return;
+    clearAutoAdvanceTimer();
+    lastAdvancedKeyRef.current = null;
     metronomeAudio.unlock();
     coachVoice.stop();
-    setIsPaused(false);
     const curStepId = steps[currentIndex]?.step_id;
     const prevStepId = steps[currentIndex - 1]?.step_id;
     if (curStepId) delete stepResultsRef.current[curStepId];
@@ -367,6 +383,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
 
   const advanceToNext = (skipped = false) => {
     if (!currentStep) return;
+    const stepKey = `${currentIndex}:${currentStep.step_id}`;
+    if (lastAdvancedKeyRef.current === stepKey) return;
+    lastAdvancedKeyRef.current = stepKey;
+    clearAutoAdvanceTimer();
     metronomeAudio.unlock();
     recordStepCompletion(currentStep, skipped);
 
@@ -403,6 +423,12 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
     setCurrentIndex((i) => i + 1);
   };
 
+  // 每進入新步驟即解除重入鎖
+  useEffect(() => {
+    lastAdvancedKeyRef.current = null;
+    clearAutoAdvanceTimer();
+  }, [currentIndex, rawCurrentStep?.step_id]);
+
   // 倒數計時器（暖身 / 伸展 / 休息 / 換邊 / 靜態維持）
   useEffect(() => {
     if (!currentStep || isPaused || prepCountdown > 0) return;
@@ -419,7 +445,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
           ) {
             metronomeAudio.playCompleteChord(soundOn);
           }
-          setTimeout(() => advanceToNext(false), 150);
+          clearAutoAdvanceTimer();
+          autoAdvanceTimerRef.current = window.setTimeout(() => {
+            autoAdvanceTimerRef.current = null;
+            advanceToNext(false);
+          }, 150);
           return 0;
         }
         const nextVal = prev - 1;
@@ -586,6 +616,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             if (st.step_type === "side_switch") {
               return {
                 ...st,
+                step_id: `${st.step_id}_safe`,
                 exercise_id: safeEx.id,
                 image_path: safeEx.image_path,
                 equipment_zh: safeEx.equipment_zh,
@@ -596,6 +627,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             const isHold = safeEx.kind === "isometric_hold";
             return {
               ...st,
+              step_id: `${st.step_id}_safe`,
               step_type: isHold ? "exercise_hold" : "exercise_rep",
               exercise_id: safeEx.id,
               title_zh: `${safeEx.name_zh}（保護版）`,
@@ -614,6 +646,12 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             };
           })
         );
+        // 降階後立即重置計時／次數並解除暫停，避免卡住
+        clearAutoAdvanceTimer();
+        lastAdvancedKeyRef.current = null;
+        setCurrentRepCount(0);
+        setPrepCountdown(3);
+        setIsPaused(false);
         coachVoice.speak(
           t("voice_switched_safe", { name: safeEx.name_zh }),
           voiceOn,
@@ -625,6 +663,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
       }
     }
 
+    // 略過動作時一併解除暫停，讓下一步正常倒數／開始
+    clearAutoAdvanceTimer();
+    lastAdvancedKeyRef.current = null;
+    setIsPaused(false);
     if (exId) {
       let nextIdx = currentIndex + 1;
       while (
@@ -679,7 +721,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
         <header className="flex items-center justify-between gap-1.5">
           <button
             type="button"
-            onClick={() => setShowExitConfirm(true)}
+            onClick={() => {
+              pausedBeforeModalRef.current = isPaused;
+              setIsPaused(true);
+              setShowExitConfirm(true);
+            }}
             className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white border border-[#E2DAC8] text-[#242926] shrink-0"
             aria-label={t("player_exit_leave")}
           >
@@ -896,7 +942,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                   )}
                   <button
                     type="button"
-                    onClick={() => setShowInstructions(true)}
+                    onClick={() => {
+                      pausedBeforeModalRef.current = isPaused;
+                      setIsPaused(true);
+                      setShowInstructions(true);
+                    }}
                     className="inline-flex items-center gap-1 rounded-xl bg-[#FAF7F0] border border-[#E2DAC8] px-2.5 py-1.5 text-xs font-bold text-[#242926]"
                   >
                     <Info className="w-4 h-4 text-[#3D6B59]" />
@@ -1187,6 +1237,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             <button
               type="button"
               onClick={() => {
+                pausedBeforeModalRef.current = isPaused;
                 setIsPaused(true);
                 setShowJointModal(true);
               }}
@@ -1209,7 +1260,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => setShowInstructions(false)}
+                onClick={() => {
+                  setShowInstructions(false);
+                  setIsPaused(pausedBeforeModalRef.current);
+                }}
                 className="p-2 rounded-xl bg-[#FAF7F0]"
               >
                 <X className="w-5 h-5" />
@@ -1224,7 +1278,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setShowInstructions(false)}
+              onClick={() => {
+                setShowInstructions(false);
+                setIsPaused(pausedBeforeModalRef.current);
+              }}
               className="btn-senior w-full rounded-2xl bg-[#3D6B59] text-white font-bold text-base"
             >
               {t("player_tips_ok")}
@@ -1281,7 +1338,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                 type="button"
                 onClick={() => {
                   setShowJointModal(false);
-                  setIsPaused(false);
+                  setIsPaused(pausedBeforeModalRef.current);
                 }}
                 className="btn-senior w-full rounded-2xl bg-white border border-[#E2DAC8] text-[#242926] font-bold text-base"
               >
@@ -1303,7 +1360,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             <div className="flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowExitConfirm(false)}
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  setIsPaused(pausedBeforeModalRef.current);
+                }}
                 className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-base"
               >
                 {t("player_exit_stay")}

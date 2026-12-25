@@ -149,9 +149,10 @@ export function App() {
       });
   }, [reloadAllData]);
 
-  // 當選項或關節紀錄變動時，透過 Rust WASM 重新產生今日課表計畫
+  // 當選項或關節紀錄變動時，透過 Rust WASM 重新產生今日課表計畫（防止快速切換競態覆蓋）
   useEffect(() => {
     if (!ready) return;
+    let cancelled = false;
     const todayIso = formatLocalDateIso();
     buildDayPlan({
       tier: preferences.tier,
@@ -162,8 +163,13 @@ export function App() {
       recent_joint_feedback: jointFeedback,
       today_iso: todayIso,
     })
-      .then(setDayPlan)
+      .then((plan) => {
+        if (!cancelled) setDayPlan(plan);
+      })
       .catch((err) => console.error("建立課表失敗:", err));
+    return () => {
+      cancelled = true;
+    };
   }, [
     ready,
     preferences.tier,

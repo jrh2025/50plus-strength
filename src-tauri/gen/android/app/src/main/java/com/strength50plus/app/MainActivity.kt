@@ -41,10 +41,14 @@ class MainActivity : TauriActivity() {
   private var activeWebView: WebView? = null
   private var tts: TextToSpeech? = null
   private var ttsReady: Boolean = false
+  private var ttsInitFailed: Boolean = false
+  private var ttsGeneration: Int = 0
   private var pendingSpeech: PendingSpeech? = null
   private var lastLangTag: String = ""
   private var currentTtsEnginePkg: String? = null
   private var triedGoogleFallback: Boolean = false
+  @Volatile private var ttsStatusCache: Map<String, String> = emptyMap()
+  private val supportedLangTags = listOf("zh-TW", "en-US", "ja-JP", "zh-CN")
   private var mediaPlayer: MediaPlayer? = null
 
   private data class PendingSpeech(
@@ -130,15 +134,16 @@ class MainActivity : TauriActivity() {
   private fun pickBestInstalledVoice(engine: TextToSpeech, langTag: String): Voice? {
     return try {
       val allVoices = engine.voices ?: return null
+      // 嚴格排除 NOT_INSTALLED 與需連網語音，確保離線環境真實可用
       allVoices
         .filter { v ->
           val features = v.features ?: emptySet()
           !features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) &&
+            !v.isNetworkConnectionRequired &&
             matchesLocalePrefix(v.locale, langTag) > 0
         }
         .sortedWith(
-          compareByDescending<Voice> { !it.isNetworkConnectionRequired }
-            .thenByDescending { matchesLocalePrefix(it.locale, langTag) }
+          compareByDescending<Voice> { matchesLocalePrefix(it.locale, langTag) }
             .thenByDescending { it.quality }
             .thenBy { it.latency }
         )
@@ -149,6 +154,7 @@ class MainActivity : TauriActivity() {
   }
 
   private fun localeCandidates(langTag: String): List<Locale> {
+    // 移除 zh-TW/zh-CN 尾端泛用 Locale.CHINESE，避免誤將簡中/繁中互相判定為已支援
     return when {
       langTag.startsWith("en", ignoreCase = true) -> listOf(
         Locale.forLanguageTag("en-US"),
@@ -164,23 +170,80 @@ class MainActivity : TauriActivity() {
         Locale.forLanguageTag("zh-CN"),
         Locale.forLanguageTag("zh-Hans-CN"),
         Locale.SIMPLIFIED_CHINESE,
-        Locale.CHINA,
-        Locale.CHINESE
+        Locale.CHINA
       )
       else -> listOf(
         Locale.forLanguageTag("zh-TW"),
         Locale.forLanguageTag("zh-Hant-TW"),
         Locale.TAIWAN,
         Locale.TRADITIONAL_CHINESE,
-        Locale.forLanguageTag("zh-HK"),
-        Locale.CHINESE
+        Locale.forLanguageTag("zh-HK")
       )
     }
   }
 
+  private fun buildStatusJson(
+    ready: Boolean,
+    supported: Boolean,
+    missingData: Boolean,
+    initFailed: Boolean,
+    enginePkg: String,
+    engineLabel: String,
+    hasGoogleTts: Boolean
+  ): String {
+    return JSONObject()
+      .put("ready", ready)
+      .put("supported", supported)
+      .put("missingData", missingData)
+      .put("initFailed", initFailed)
+      .put("enginePackage", enginePkg)
+      .put("engineLabel", engineLabel)
+      .put("hasGoogleTts", hasGoogleTts)
+      .toString()
+  }
+
+  private fun refreshTtsStatusCacheOnUi() {
+    val engine = tts
+    if (engine == null || !ttsReady) {
+      val json = buildStatusJson(
+        ready = false,
+        supported = false,
+        missingData = false,
+        initFailed = ttsInitFailed,
+        enginePkg = currentTtsEnginePkg ?: "",
+        engineLabel = "",
+        hasGoogleTts = false
+      )
+      ttsStatusCache = supportedLangTags.associateWith { json }
+      return
+    }
+    val pkg = currentTtsEnginePkg ?: ""
+    val label = currentEngineLabel(engine)
+    val hasGoogle = hasGoogleTtsEngine(engine)
+    val map = mutableMapOf<String, String>()
+    for (tag in supportedLangTags) {
+      val (supported, missingData) = checkTtsSupport(engine, tag)
+      map[tag] = buildStatusJson(
+        ready = true,
+        supported = supported,
+        missingData = missingData,
+        initFailed = false,
+        enginePkg = pkg,
+        engineLabel = label,
+        hasGoogleTts = hasGoogle
+      )
+    }
+    ttsStatusCache = map
+  }
+
   private fun initTts(preferredEnginePkg: String? = null) {
+    ttsGeneration += 1
+    val myGen = ttsGeneration
     ttsReady = false
+    ttsInitFailed = false
     lastLangTag = ""
+    refreshTtsStatusCacheOnUi()
+
     val oldEngine = tts
     if (oldEngine != null) {
       try {
@@ -191,48 +254,67 @@ class MainActivity : TauriActivity() {
       tts = null
     }
 
+    var localRef: TextToSpeech? = null
     val listener = TextToSpeech.OnInitListener { status ->
-      if (status != TextToSpeech.SUCCESS) {
-        if (preferredEnginePkg == null && !triedGoogleFallback) {
-          triedGoogleFallback = true
-          runOnUiThread { initTts(googleTtsPkg) }
+      runOnUiThread {
+        // 避免快速連續重建時，舊實例的回呼覆蓋新實例狀態
+        if (myGen != ttsGeneration) {
+          try {
+            localRef?.shutdown()
+          } catch (_: Exception) {
+          }
+          return@runOnUiThread
         }
-        return@OnInitListener
-      }
 
-      val engine = tts ?: return@OnInitListener
-      currentTtsEnginePkg = preferredEnginePkg ?: try {
-        engine.defaultEngine
-      } catch (_: Exception) {
-        null
-      }
+        if (status != TextToSpeech.SUCCESS) {
+          if (preferredEnginePkg == null && !triedGoogleFallback) {
+            triedGoogleFallback = true
+            initTts(googleTtsPkg)
+          } else {
+            ttsInitFailed = true
+            pendingSpeech = null
+            refreshTtsStatusCacheOnUi()
+          }
+          return@runOnUiThread
+        }
 
-      // 統一走 USAGE_MEDIA，避免部分舊機型將導航輔助音軌單獨靜音
-      val speechAttrs = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
-      engine.setAudioAttributes(speechAttrs)
+        val engine = localRef ?: tts ?: return@runOnUiThread
+        currentTtsEnginePkg = preferredEnginePkg ?: try {
+          engine.defaultEngine
+        } catch (_: Exception) {
+          null
+        }
 
-      val targetLang = pendingSpeech?.langTag ?: "zh-TW"
-      val applied = applyTtsLocale(engine, targetLang)
-      if (!applied && !triedGoogleFallback && currentTtsEnginePkg != googleTtsPkg && hasGoogleTtsEngine(engine)) {
-        triedGoogleFallback = true
-        runOnUiThread { initTts(googleTtsPkg) }
-        return@OnInitListener
-      }
+        // 統一走 USAGE_MEDIA，避免部分舊機型將導航輔助音軌單獨靜音
+        val speechAttrs = AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+        engine.setAudioAttributes(speechAttrs)
 
-      if (applied) {
-        lastLangTag = targetLang
-      }
-      ttsReady = true
-      pendingSpeech?.let { item ->
-        pendingSpeech = null
-        speakInternal(item.text, item.rate, item.interrupt, item.langTag)
+        val targetLang = pendingSpeech?.langTag ?: "zh-TW"
+        val applied = applyTtsLocale(engine, targetLang)
+        if (!applied && !triedGoogleFallback && currentTtsEnginePkg != googleTtsPkg && hasGoogleTtsEngine(engine)) {
+          triedGoogleFallback = true
+          initTts(googleTtsPkg)
+          return@runOnUiThread
+        }
+
+        if (applied) {
+          lastLangTag = targetLang
+        }
+        ttsReady = true
+        ttsInitFailed = false
+        refreshTtsStatusCacheOnUi()
+
+        pendingSpeech?.let { item ->
+          pendingSpeech = null
+          speakInternal(item.text, item.rate, item.interrupt, item.langTag)
+        }
       }
     }
 
-    tts = try {
+    val created = try {
       if (!preferredEnginePkg.isNullOrBlank()) {
         TextToSpeech(this, listener, preferredEnginePkg)
       } else {
@@ -249,6 +331,18 @@ class MainActivity : TauriActivity() {
         null
       }
     }
+    localRef = created
+    tts = created
+    if (created == null) {
+      ttsInitFailed = true
+      refreshTtsStatusCacheOnUi()
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // 從手機語音設定／語音包下載頁返回後，即時刷新離線語音狀態快取
+    refreshTtsStatusCacheOnUi()
   }
 
   private fun applyTtsLocale(engine: TextToSpeech, langTag: String): Boolean {
@@ -323,9 +417,13 @@ class MainActivity : TauriActivity() {
           initTts(googleTtsPkg)
           return
         }
-        if (ok) {
-          lastLangTag = langTag
+        if (!ok) {
+          // 若目標語系確定不可用，不硬以上一個語言亂念，改更新快取讓 UI 顯示下載提示
+          refreshTtsStatusCacheOnUi()
+          return
         }
+        lastLangTag = langTag
+        refreshTtsStatusCacheOnUi()
       }
       engine.setSpeechRate(rate.coerceIn(0.6f, 1.5f))
       engine.setPitch(1.02f)
@@ -467,6 +565,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun stopSpeak() {
       runOnUiThread {
+        pendingSpeech = null
         try {
           tts?.stop()
         } catch (_: Exception) {
@@ -476,26 +575,24 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun getTtsStatus(langTag: String): String {
-      val engine = tts
-      if (engine == null || !ttsReady) {
-        return JSONObject()
-          .put("ready", false)
-          .put("supported", false)
-          .put("missingData", false)
-          .put("enginePackage", currentTtsEnginePkg ?: "")
-          .put("engineLabel", "")
-          .put("hasGoogleTts", false)
-          .toString()
+      // 僅讀取 UI 執行緒更新之執行緒安全快取，避免併發存取 TextToSpeech
+      val cached = ttsStatusCache[langTag]
+      if (cached != null) return cached
+      val fallbackKey = when {
+        langTag.startsWith("en", ignoreCase = true) -> "en-US"
+        langTag.startsWith("ja", ignoreCase = true) -> "ja-JP"
+        langTag.equals("zh-CN", ignoreCase = true) -> "zh-CN"
+        else -> "zh-TW"
       }
-      val (supported, missingData) = checkTtsSupport(engine, langTag)
-      return JSONObject()
-        .put("ready", true)
-        .put("supported", supported)
-        .put("missingData", missingData)
-        .put("enginePackage", currentTtsEnginePkg ?: "")
-        .put("engineLabel", currentEngineLabel(engine))
-        .put("hasGoogleTts", hasGoogleTtsEngine(engine))
-        .toString()
+      return ttsStatusCache[fallbackKey] ?: buildStatusJson(
+        ready = false,
+        supported = false,
+        missingData = false,
+        initFailed = ttsInitFailed,
+        enginePkg = currentTtsEnginePkg ?: "",
+        engineLabel = "",
+        hasGoogleTts = false
+      )
     }
 
     @JavascriptInterface
@@ -619,28 +716,27 @@ class MainActivity : TauriActivity() {
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
           }
           launchActivityForResult(intent) { result ->
-            if (result?.resultCode == Activity.RESULT_OK) {
-              val uri = result.data?.data
-              if (uri != null) {
-                try {
-                  contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                  )
-                } catch (_: Exception) {
-                }
-                val title = queryDisplayName(uri)
-                val payload = JSONObject().apply {
-                  put("title", title)
-                  put("uri", uri.toString())
-                }
-                val escaped = JSONObject.quote(payload.toString())
-                activeWebView?.evaluateJavascript(
-                  "window.__onAndroidMusicPicked && window.__onAndroidMusicPicked(JSON.parse($escaped));",
-                  null
-                )
-              }
+            val uri = if (result?.resultCode == Activity.RESULT_OK) result.data?.data else null
+            if (uri == null) {
+              dispatchJsCallback(
+                "__onAndroidMusicPicked",
+                JSONObject().put("cancelled", true)
+              )
+              return@launchActivityForResult
             }
+            try {
+              contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+              )
+            } catch (_: Exception) {
+            }
+            val title = queryDisplayName(uri)
+            val payload = JSONObject().apply {
+              put("title", title)
+              put("uri", uri.toString())
+            }
+            dispatchJsCallback("__onAndroidMusicPicked", payload)
           }
         } catch (_: Exception) {
         }
@@ -649,26 +745,57 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun playLocalMusic(uriStr: String, volume: Float) {
+      val trimmed = uriStr.trim()
+      // 僅允許 Android content:// 安全本機檔案 URI
+      if (!trimmed.startsWith("content://")) return
       runOnUiThread {
         try {
           mediaPlayer?.release()
           mediaPlayer = null
           val safeVol = volume.coerceIn(0.05f, 1.0f)
-          val mp = MediaPlayer().apply {
+          val mp = MediaPlayer()
+          mediaPlayer = mp
+          mp.apply {
             setAudioAttributes(
               AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
             )
-            setDataSource(this@MainActivity, Uri.parse(uriStr))
+            setDataSource(this@MainActivity, Uri.parse(trimmed))
             isLooping = true
             setVolume(safeVol, safeVol)
-            setOnPreparedListener { it.start() }
+            setOnPreparedListener { readyMp ->
+              if (readyMp === mediaPlayer) {
+                try {
+                  readyMp.start()
+                } catch (_: Exception) {
+                }
+              } else {
+                try {
+                  readyMp.release()
+                } catch (_: Exception) {
+                }
+              }
+            }
+            setOnErrorListener { failedMp, _, _ ->
+              if (failedMp === mediaPlayer) {
+                mediaPlayer = null
+              }
+              try {
+                failedMp.release()
+              } catch (_: Exception) {
+              }
+              true
+            }
             prepareAsync()
           }
-          mediaPlayer = mp
         } catch (_: Exception) {
+          try {
+            mediaPlayer?.release()
+          } catch (_: Exception) {
+          }
+          mediaPlayer = null
         }
       }
     }
@@ -722,12 +849,7 @@ class MainActivity : TauriActivity() {
           musicIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
           startActivity(musicIntent)
         } catch (_: Exception) {
-          try {
-            val yt = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com"))
-            yt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(yt)
-          } catch (_: Exception) {
-          }
+          // 保持完全離線，不再開啟外部網頁
         }
       }
     }
@@ -841,6 +963,16 @@ class MainActivity : TauriActivity() {
     /** 儲存打卡圖卡至相簿（Android 10+）並透過 FileProvider 開啟系統分享面板 */
     @JavascriptInterface
     fun shareImageCard(filename: String, base64Png: String, title: String, text: String) {
+      // 防止過大 Base64 payload 造成記憶體壓力
+      if (base64Png.isBlank() || base64Png.length > 15_000_000) {
+        dispatchJsCallback(
+          "__onAndroidCardShared",
+          JSONObject()
+            .put("status", "error")
+            .put("message", "圖卡資料大小超出上限")
+        )
+        return
+      }
       val cleaned = sanitizeFileName(filename, "50plus-strength.png")
       val safeName = if (cleaned.endsWith(".png", ignoreCase = true)) cleaned else "$cleaned.png"
 

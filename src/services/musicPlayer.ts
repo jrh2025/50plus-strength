@@ -69,7 +69,7 @@ class MusicPlayerService {
           settled = true;
           window.clearTimeout(timer);
           window.__onAndroidMusicPicked = undefined;
-          if (!payload?.uri) {
+          if (payload?.cancelled || !payload?.uri) {
             resolve(null);
             return;
           }

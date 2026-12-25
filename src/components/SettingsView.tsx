@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   formatLocalDateIso,
+  type BackupEnvelope,
   type FontScale,
   type LinkedMusicTrack,
   type UserPreferences,
@@ -63,6 +64,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     musicPlayer.getState()
   );
   const [ttsStatus, setTtsStatus] = useState<AndroidTtsStatus | null>(null);
+  const [pendingImport, setPendingImport] = useState<BackupEnvelope | null>(
+    null
+  );
 
   useEffect(() => musicPlayer.subscribe(setMusicState), []);
 
@@ -152,15 +156,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const text = await file.text();
       const envelope = await validateBackupWithCore(text);
-      await storage.importSnapshot(envelope);
-      await onAfterRestore();
-      setStatusMsg(
-        t("set_import_ok", { n: envelope.workout_logs.length })
-      );
+      // 先跳出確認預覽對話框，避免無提示直接覆蓋本機資料
+      setPendingImport(envelope);
     } catch (err) {
       setStatusMsg(t("set_import_err", { err: String(err) }));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!pendingImport) return;
+    try {
+      await storage.importSnapshot(pendingImport);
+      await onAfterRestore();
+      setStatusMsg(
+        t("set_import_ok", { n: pendingImport.workout_logs.length })
+      );
+    } catch (err) {
+      setStatusMsg(t("set_import_err", { err: String(err) }));
+    } finally {
+      setPendingImport(null);
     }
   };
 
@@ -368,8 +384,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
 
-        {/* Android 缺語音包提醒與一鍵下載／設定引導 */}
-        {ttsStatus && ttsStatus.ready && !ttsStatus.supported && (
+        {/* Android 缺語音包／初始化失敗提醒與一鍵下載／設定引導 */}
+        {ttsStatus &&
+          ((ttsStatus.ready && !ttsStatus.supported) ||
+            ttsStatus.initFailed) && (
           <div className="rounded-2xl bg-[#FFF6EC] border border-[#E8B888] p-3.5 space-y-2.5">
             <div className="space-y-1">
               <p className="text-sm font-extrabold text-[#943E22]">
@@ -700,6 +718,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </div>
       </section>
+
+      {/* 匯入備份檔前確認對話框 */}
+      {pendingImport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 space-y-4 shadow-2xl border border-[#E2DAC8]">
+            <h3 className="text-xl font-extrabold text-[#242926]">
+              {t("set_import_confirm_title")}
+            </h3>
+            <p className="text-sm text-[#555E58] leading-relaxed">
+              {t("set_import_confirm_desc")}
+            </p>
+            <p className="rounded-2xl bg-[#FAF7F0] p-3 border border-[#E2DAC8] text-xs font-bold text-[#242926]">
+              {t("set_import_confirm_meta", {
+                date: pendingImport.exported_at.slice(0, 10) || "—",
+                logs: pendingImport.workout_logs.length,
+                joints: pendingImport.joint_feedback.length,
+              })}
+            </p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="btn-senior flex-1 rounded-2xl bg-[#F3EFE4] text-[#242926] font-bold text-sm"
+              >
+                {t("set_import_confirm_cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmImport()}
+                className="btn-senior flex-1 rounded-2xl bg-[#B85A3A] text-white font-bold text-sm"
+              >
+                {t("set_import_confirm_ok")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -110,9 +110,9 @@ pub fn build_day_plan(req: &BuildDayPlanRequest) -> DayPlan {
             .find(|area| affected_joints.contains_key(area))
             .copied()
         {
+            let area_label = joint_area_label_zh(matched_area);
             if let Some(downgrade_id) = &active_ex.downgrade_to_id {
                 if let Some(safe_ex) = find_exercise(downgrade_id) {
-                    let area_label = joint_area_label_zh(matched_area);
                     joint_protection_suggested_id = Some(safe_ex.id.clone());
                     joint_protection_reason_zh = Some(format!(
                         "您近期曾紀錄「{}」不適，建議可切換為「{}」減輕關節負荷",
@@ -127,6 +127,20 @@ pub fn build_day_plan(req: &BuildDayPlanRequest) -> DayPlan {
                         suggested_name_zh: safe_ex.name_zh.clone(),
                     });
                 }
+            } else {
+                // 基礎版已是最溫和入門動作，改提供溫和減量保護提示（suggested_exercise_id 同原 ID 供前端區分）
+                joint_protection_reason_zh = Some(format!(
+                    "您近期曾紀錄「{}」不適；此為基礎入門動作，建議縮小幅度、改做 1 組，或跟練時一鍵略過",
+                    area_label
+                ));
+                joint_suggestions.push(JointProtectionSuggestion {
+                    affected_area: matched_area,
+                    area_label_zh: area_label.to_string(),
+                    original_exercise_id: tpl_item.exercise_id.clone(),
+                    original_name_zh: active_ex.name_zh.clone(),
+                    suggested_exercise_id: active_ex.id.clone(),
+                    suggested_name_zh: format!("{}（溫和減量：縮小幅度／1 組）", active_ex.name_zh),
+                });
             }
         }
 
@@ -324,26 +338,27 @@ pub fn compile_workout_steps(plan: &DayPlan) -> Vec<WorkoutStep> {
         DayMode::StandardSets => {
             let total_items = plan.items.len();
             for (idx, item) in plan.items.iter().enumerate() {
-                for set_i in 1..=item.sets {
+                let safe_sets = item.sets.clamp(1, 10);
+                for set_i in 1..=safe_sets {
                     append_exercise_execution_steps(
                         &mut steps,
                         &mut seq,
                         item,
                         Some(set_i),
-                        Some(item.sets),
+                        Some(safe_sets),
                         None,
                         None,
                     );
 
                     // 判斷此組之後是否還需要休息（最後一動作的最後一組後進入伸展）
-                    let is_very_last_set = idx + 1 == total_items && set_i == item.sets;
+                    let is_very_last_set = idx + 1 == total_items && set_i == safe_sets;
                     if !is_very_last_set {
-                        let next_item = if set_i < item.sets {
+                        let next_item = if set_i < safe_sets {
                             item
                         } else {
                             &plan.items[idx + 1]
                         };
-                        let rest_subtitle = if set_i < item.sets {
+                        let rest_subtitle = if set_i < safe_sets {
                             format!(
                                 "完成第 {} 組！喝口水，準備第 {} 組",
                                 set_i,
@@ -387,7 +402,7 @@ pub fn compile_workout_steps(plan: &DayPlan) -> Vec<WorkoutStep> {
             }
         }
         DayMode::Circuit => {
-            let total_rounds = plan.circuit_rounds.max(1);
+            let total_rounds = plan.circuit_rounds.clamp(1, 10);
             let total_items = plan.items.len();
             for round_i in 1..=total_rounds {
                 for (idx, item) in plan.items.iter().enumerate() {
@@ -572,7 +587,7 @@ fn append_exercise_execution_steps(
         }
         ExerciseKind::UnilateralReps => {
             let reps = item.target_reps.unwrap_or(10);
-            let dur = (reps as u16) * ex.rep_tempo_sec;
+            let dur = (reps as u16).saturating_mul(ex.rep_tempo_sec);
             // 左側
             steps.push(WorkoutStep {
                 step_id: format!("step_{:03}", *seq),
@@ -605,7 +620,7 @@ fn append_exercise_execution_steps(
             });
             *seq += 1;
 
-            // 3 秒換邊緩衝提示
+            // 6 秒換邊緩衝提示（讓中高齡使用者從容站穩與扶椅換側）
             steps.push(WorkoutStep {
                 step_id: format!("step_{:03}", *seq),
                 phase: WorkoutPhase::Main,
@@ -619,7 +634,7 @@ fn append_exercise_execution_steps(
                 side_label: Some("準備換右側".to_string()),
                 kind: Some(ex.kind),
                 target_reps: None,
-                target_seconds: 4,
+                target_seconds: 6,
                 rep_tempo_sec: None,
                 peak_hold_sec: None,
                 set_index,
@@ -671,7 +686,7 @@ fn append_exercise_execution_steps(
         }
         ExerciseKind::BilateralReps | ExerciseKind::AlternatingReps => {
             let reps = item.target_reps.unwrap_or(10);
-            let dur = (reps as u16) * ex.rep_tempo_sec;
+            let dur = (reps as u16).saturating_mul(ex.rep_tempo_sec);
             let side_label = if ex.kind == ExerciseKind::AlternatingReps {
                 Some(format!("左右交替（共 {} 次）", reps))
             } else {
@@ -734,16 +749,35 @@ pub fn filter_recent_joint_feedback(
         .collect()
 }
 
-/// 將 YYYY-MM-DD 轉為自 1970-01-01 起的整數天數（純標準庫實作，零平台相依）
+/// 判斷西元年是否為閏年
+fn is_leap_year(y: i64) -> bool {
+    (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
+}
+
+/// 取得該年月實際天數
+fn days_in_month(y: i64, m: i64) -> i64 {
+    match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if is_leap_year(y) { 29 } else { 28 },
+        _ => 0,
+    }
+}
+
+/// 將 YYYY-MM-DD 轉為自 1970-01-01 起的整數天數（嚴格驗證年月日真實合法性）
 pub fn parse_iso_date_to_days(date_iso: &str) -> Option<i64> {
     let parts: Vec<&str> = date_iso.trim().split('-').collect();
-    if parts.len() != 3 {
+    if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
         return None;
     }
     let y: i64 = parts[0].parse().ok()?;
     let m: i64 = parts[1].parse().ok()?;
     let d: i64 = parts[2].parse().ok()?;
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    if !(1970..=2100).contains(&y) || !(1..=12).contains(&m) {
+        return None;
+    }
+    let max_day = days_in_month(y, m);
+    if !(1..=max_day).contains(&d) {
         return None;
     }
     Some(days_from_civil(y, m, d))

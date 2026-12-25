@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::models::{
     joint_area_label_zh, BackupEnvelope, DifficultyTier, JointAlertSummary, JointArea,
@@ -23,10 +23,13 @@ pub fn compute_progress_stats(
     let today_days = parse_iso_date_to_days(today_iso).unwrap_or(0);
     let current_week = iso_week_index(today_days);
 
-    // 依週索引統計每週完成次數
+    // 依週索引統計每週完成次數（排除未來日期避免灌水統計）
     let mut sessions_by_week: BTreeMap<i64, u32> = BTreeMap::new();
     for log in logs {
         if let Some(d) = parse_iso_date_to_days(&log.date_iso) {
+            if today_days > 0 && d > today_days {
+                continue;
+            }
             let w = iso_week_index(d);
             *sessions_by_week.entry(w).or_insert(0) += 1;
         }
@@ -61,9 +64,12 @@ pub fn compute_progress_stats(
     top_songs.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
     top_songs.truncate(8);
 
-    // 近 14 天關節不適彙整
+    // 近 14 天關節不適彙整（排除 severity == 0 的異常紀錄）
     let mut joint_map: HashMap<JointArea, (String, u32)> = HashMap::new();
     for jf in joint_feedback {
+        if jf.severity == 0 {
+            continue;
+        }
         if let Some(d) = parse_iso_date_to_days(&jf.date_iso) {
             let diff = today_days - d;
             if (0..=14).contains(&diff) {
@@ -145,8 +151,18 @@ pub fn create_backup_json(mut envelope: BackupEnvelope) -> Result<String, String
     serde_json::to_string_pretty(&envelope).map_err(|e| format!("序列化備份失敗：{}", e))
 }
 
-/// 驗證並解析匯入的備份 JSON
+/// 驗證並解析匯入的備份 JSON（含欄位白名單、日期合法性、數值範圍、重複 ID 與 URI scheme 檢核）
 pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
+    const MAX_BACKUP_BYTES: usize = 10 * 1024 * 1024;
+    const MAX_RECORDS: usize = 10_000;
+    const MAX_DURATION_SEC: u32 = 86_400;
+    const ALLOWED_APP_NAME: &str = "50plus-bodyweight-strength";
+    const ALLOWED_LANGS: [&str; 4] = ["zh-TW", "en", "ja", "zh-CN"];
+
+    if raw.len() > MAX_BACKUP_BYTES {
+        return Err("備份檔過大（上限 10 MB）".to_string());
+    }
+
     let envelope: BackupEnvelope =
         serde_json::from_str(raw).map_err(|e| format!("備份檔格式不正確：{}", e))?;
     if envelope.schema_version == 0 || envelope.schema_version > CURRENT_BACKUP_SCHEMA_VERSION {
@@ -155,5 +171,97 @@ pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
             envelope.schema_version
         ));
     }
+    if envelope.app_name != ALLOWED_APP_NAME {
+        return Err(format!(
+            "備份來源應用程式不符（預期 {}，實際 {}）",
+            ALLOWED_APP_NAME, envelope.app_name
+        ));
+    }
+
+    // 驗證偏好設定範圍與白名單
+    let p = &envelope.preferences;
+    if !p.voice_rate.is_finite() || !(0.5..=2.0).contains(&p.voice_rate) {
+        return Err("語音語速數值超出合理範圍（0.5～2.0）".to_string());
+    }
+    if !ALLOWED_LANGS.contains(&p.language.as_str()) {
+        return Err(format!("不支援的語言設定：{}", p.language));
+    }
+    if p.user_nickname.chars().count() > 40 {
+        return Err("個人暱稱長度超過上限（40 字元）".to_string());
+    }
+    if p.favorite_songs.len() > 100 {
+        return Err("常用歌單筆數超過上限（100 筆）".to_string());
+    }
+    if p.linked_tracks.len() > 200 {
+        return Err("連結音樂筆數超過上限（200 筆）".to_string());
+    }
+    for tr in &p.linked_tracks {
+        let uri = tr.uri_or_key.trim();
+        let valid_uri = match tr.source_type.as_str() {
+            "builtin" => uri.starts_with("builtin_"),
+            "android_uri" => uri.starts_with("content://"),
+            "web_blob" => !uri.is_empty() && !uri.contains("://"),
+            _ => false,
+        };
+        if !valid_uri {
+            return Err(format!("偵測到不安全的音樂來源或連結：{}", tr.title));
+        }
+    }
+
+    // 若 exported_at 前 10 碼為合法日期，用於限制未來異常紀錄日期（允許時區彈性 +2 天）
+    let export_days = envelope
+        .exported_at
+        .get(0..10)
+        .and_then(parse_iso_date_to_days);
+
+    // 驗證運動紀錄筆數、重複 ID、日期與時長
+    if envelope.workout_logs.len() > MAX_RECORDS {
+        return Err(format!("運動紀錄筆數超過上限（{} 筆）", MAX_RECORDS));
+    }
+    let mut seen_log_ids = HashSet::new();
+    for log in &envelope.workout_logs {
+        let id = log.id.trim();
+        if id.is_empty() {
+            return Err("備份檔包含空白 ID 的運動紀錄".to_string());
+        }
+        if !seen_log_ids.insert(id.to_string()) {
+            return Err(format!("備份檔包含重複的運動紀錄 ID：{}", id));
+        }
+        let log_days = parse_iso_date_to_days(&log.date_iso)
+            .ok_or_else(|| format!("運動紀錄日期格式無效：{}", log.date_iso))?;
+        if let Some(exp_d) = export_days {
+            if log_days > exp_d + 2 {
+                return Err(format!("運動紀錄包含異常未來日期：{}", log.date_iso));
+            }
+        }
+        if log.duration_sec > MAX_DURATION_SEC {
+            return Err(format!(
+                "運動紀錄時長超出合理範圍：{} 秒",
+                log.duration_sec
+            ));
+        }
+    }
+
+    // 驗證關節回饋筆數、重複 ID、日期與嚴重度
+    if envelope.joint_feedback.len() > MAX_RECORDS {
+        return Err(format!("關節紀錄筆數超過上限（{} 筆）", MAX_RECORDS));
+    }
+    let mut seen_jf_ids = HashSet::new();
+    for jf in &envelope.joint_feedback {
+        let id = jf.id.trim();
+        if id.is_empty() {
+            return Err("備份檔包含空白 ID 的關節紀錄".to_string());
+        }
+        if !seen_jf_ids.insert(id.to_string()) {
+            return Err(format!("備份檔包含重複的關節紀錄 ID：{}", id));
+        }
+        if parse_iso_date_to_days(&jf.date_iso).is_none() {
+            return Err(format!("關節紀錄日期格式無效：{}", jf.date_iso));
+        }
+        if !(1..=3).contains(&jf.severity) {
+            return Err(format!("關節紀錄嚴重度數值無效：{}", jf.severity));
+        }
+    }
+
     Ok(envelope)
 }

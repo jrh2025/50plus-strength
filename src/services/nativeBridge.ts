@@ -46,7 +46,11 @@ export interface AndroidNativeBridgeInterface {
 declare global {
   interface Window {
     AndroidNative?: AndroidNativeBridgeInterface;
-    __onAndroidMusicPicked?: (payload: { title: string; uri: string }) => void;
+    __onAndroidMusicPicked?: (payload: {
+      cancelled?: boolean;
+      title?: string;
+      uri?: string;
+    }) => void;
     __onAndroidBackupExported?: (payload: AndroidBackupExportResult) => void;
     __onAndroidCardShared?: (payload: AndroidCardShareResult) => void;
   }

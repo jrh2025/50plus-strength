@@ -80,8 +80,13 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
   const [selectedJoints, setSelectedJoints] =
     useState<JointArea[]>(reportedJoints);
   const [savedLog, setSavedLog] = useState<WorkoutLog | null>(null);
+  const [savedSessionNumber, setSavedSessionNumber] = useState<number | null>(
+    null
+  );
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>("");
   const [shareStatus, setShareStatus] = useState<string>("");
+  const pendingLogIdRef = React.useRef<string>(`log_${Date.now()}`);
 
   const toggleJoint = (area: JointArea) => {
     setSelectedJoints((prev) =>
@@ -92,12 +97,16 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
+    setSaveError("");
+    // 在儲存前先鎖定本次累計序號，避免 reloadAllData 更新 logs.length 後又重複 +1
+    const lockedSessionNumber = totalCompletedCount + 1;
     try {
       const now = new Date();
       const dateIso = formatLocalDateIso(now);
       const trimmedNick = nickname.trim();
+      const logId = pendingLogIdRef.current;
       const log: WorkoutLog = {
-        id: `log_${Date.now()}`,
+        id: logId,
         date_iso: dateIso,
         completed_at: now.toISOString(),
         tier: dayPlan.tier,
@@ -118,7 +127,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
         (a) => !reportedJoints.includes(a)
       );
       const extraFeedback: JointFeedback[] = newlyChecked.map((area, i) => ({
-        id: `jf_${Date.now()}_${i}`,
+        id: `jf_${logId}_${i}`,
         date_iso: dateIso,
         area,
         severity: 1,
@@ -137,7 +146,10 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
       const updatedNick = trimmedNick !== prevNick ? trimmedNick : undefined;
 
       await onSaveComplete(log, extraFeedback, shouldAddSong, updatedNick);
+      setSavedSessionNumber(lockedSessionNumber);
       setSavedLog(log);
+    } catch (err) {
+      setSaveError(t("post_save_err", { err: String(err) }));
     } finally {
       setSaving(false);
     }
@@ -149,7 +161,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
     try {
       const res = await shareOrDownloadCard(savedLog, lang, {
         nickname: savedLog.user_nickname,
-        totalSessions: totalCompletedCount + 1,
+        totalSessions: savedSessionNumber ?? totalCompletedCount,
       });
       setShareStatus(
         res === "shared" ? t("share_ok_native") : t("share_ok_download")
@@ -330,6 +342,12 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                 className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base"
               />
             </div>
+
+            {saveError && (
+              <p className="rounded-2xl bg-[#F7E5DE] px-4 py-2.5 text-sm font-bold text-[#943E22]">
+                {saveError}
+              </p>
+            )}
 
             <button
               type="button"
