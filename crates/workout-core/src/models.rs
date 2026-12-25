@@ -331,6 +331,8 @@ pub struct WorkoutLog {
     pub downgraded_exercise_ids: Vec<String>,
     #[serde(default)]
     pub rest_checklist: Vec<String>,
+    #[serde(default)]
+    pub user_nickname: String,
 }
 
 /// 關節不適回饋紀錄
@@ -379,6 +381,8 @@ pub struct UserPreferences {
     #[serde(default = "default_language")]
     pub language: String,
     #[serde(default)]
+    pub user_nickname: String,
+    #[serde(default)]
     pub custom_day_map: Option<HashMap<DayOfWeek, DayOfWeek>>,
 }
 
@@ -395,6 +399,7 @@ impl Default for UserPreferences {
             linked_tracks: vec![],
             active_music_id: Some("builtin_standing_tall".to_string()),
             language: default_language(),
+            user_nickname: String::new(),
             custom_day_map: None,
         }
     }

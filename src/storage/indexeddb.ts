@@ -97,6 +97,7 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
       favorite_songs: cleanedFavorites,
       active_music_id:
         saved.active_music_id ?? BUILTIN_MUSIC_TRACKS[0]?.id ?? null,
+      user_nickname: saved.user_nickname ?? "",
     };
   }
 

@@ -23,6 +23,9 @@ export interface AndroidNativeBridgeInterface {
     langTag: string
   ): void;
   stopSpeak(): void;
+  getTtsStatus?(langTag: string): string;
+  installTtsData?(): boolean;
+  openTtsSettings?(): boolean;
   playTone(freqHz: number, durationMs: number, volume: number): void;
   setKeepScreenOn(enable: boolean): void;
   pickLocalMusic(): void;

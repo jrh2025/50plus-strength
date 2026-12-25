@@ -207,6 +207,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         rest_checklist: isRestDay
           ? restChecks.map((k) => t(`rest_item_${k}`))
           : [`${walkTargetMin}m`],
+        user_nickname: (preferences.user_nickname ?? "").trim(),
       };
       await onSaveSimpleLog(log);
     } finally {
@@ -219,6 +220,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
     day: "numeric",
     weekday: "long",
   });
+
+  const userNickname = (preferences.user_nickname ?? "").trim();
+  const greetingText = (() => {
+    if (!userNickname) return "";
+    const hour = new Date().getHours();
+    const key =
+      hour < 12
+        ? "today_greet_morning"
+        : hour < 18
+        ? "today_greet_afternoon"
+        : "today_greet_evening";
+    return t(key, { name: userNickname });
+  })();
 
   // 計算歌曲播放下拉選單目前選中值（優先對應正在播放或已選中的內建／本機音檔，否則對應自訂歌單）
   const selectValue = (() => {
@@ -298,6 +312,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </select>
           </div>
           <p className="text-xs font-medium text-[#555E58]">{todayDisplay}</p>
+          {greetingText && (
+            <p className="text-sm font-bold text-[#3D6B59]">{greetingText}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-3 rounded-2xl bg-[#F3EFE4] p-1 border border-[#E2DAC8]">

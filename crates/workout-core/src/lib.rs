@@ -179,6 +179,7 @@ mod tests {
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
                 rest_checklist: vec![],
+                user_nickname: String::new(),
             },
             WorkoutLog {
                 id: "l2".to_string(),
@@ -195,6 +196,7 @@ mod tests {
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
                 rest_checklist: vec![],
+                user_nickname: String::new(),
             },
             WorkoutLog {
                 id: "l3".to_string(),
@@ -211,6 +213,7 @@ mod tests {
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
                 rest_checklist: vec![],
+                user_nickname: String::new(),
             },
             WorkoutLog {
                 id: "l4".to_string(),
@@ -227,6 +230,7 @@ mod tests {
                 completed_exercises: vec![],
                 downgraded_exercise_ids: vec![],
                 rest_checklist: vec![],
+                user_nickname: String::new(),
             },
         ];
 
@@ -358,5 +362,13 @@ mod tests {
         assert!(parsed.preferences.linked_tracks.is_empty());
         assert!(parsed.preferences.active_music_id.is_none());
         assert_eq!(parsed.preferences.language, "zh-TW");
+        assert_eq!(parsed.preferences.user_nickname, "");
+
+        // 驗證新版含 user_nickname 的備份可完整保留暱稱
+        let mut with_nick = parsed;
+        with_nick.preferences.user_nickname = "阿華".to_string();
+        let serialized = create_backup_json(with_nick).expect("序列化應成功");
+        let reparsed = validate_backup_json(&serialized).expect("反序列化應成功");
+        assert_eq!(reparsed.preferences.user_nickname, "阿華");
     }
 }

@@ -4,7 +4,6 @@ import {
   DEFAULT_PREFERENCES,
   formatLocalDateIso,
   getTodayDayOfWeek,
-  type CompletedExerciseLog,
   type DayOfWeek,
   type DayPlan,
   type DifficultyTier,
@@ -27,7 +26,11 @@ import { musicPlayer } from "./services/musicPlayer";
 import { BUILTIN_MUSIC_TRACKS } from "./core/builtinMusic";
 import { storage } from "./storage";
 import { TodayView } from "./components/TodayView";
-import { WorkoutPlayer } from "./components/WorkoutPlayer";
+import {
+  WorkoutPlayer,
+  type StepCompletionRecord,
+  type WorkoutFinishPayload,
+} from "./components/WorkoutPlayer";
 import { PostWorkoutModal } from "./components/PostWorkoutModal";
 import { HistoryView } from "./components/HistoryView";
 import { LibraryView } from "./components/LibraryView";
@@ -63,13 +66,16 @@ export function App() {
   // 跟練與完工狀態
   const [selectedFavoriteSong, setSelectedFavoriteSong] = useState<string>("");
   const [playerSteps, setPlayerSteps] = useState<WorkoutStep[] | null>(null);
-  const [postModalData, setPostModalData] = useState<{
-    durationSec: number;
-    completedExercises: CompletedExerciseLog[];
+  const [playerResumeState, setPlayerResumeState] = useState<{
+    stepIndex: number;
+    startedAt: number;
+    stepResults: Record<string, StepCompletionRecord>;
     downgradedIds: string[];
     reportedJoints: JointArea[];
-    playedSongTitle?: string;
   } | null>(null);
+  const [postModalData, setPostModalData] = useState<WorkoutFinishPayload | null>(
+    null
+  );
 
   const lang = normalizeLanguage(preferences.language);
 
@@ -261,19 +267,27 @@ export function App() {
   const handleSavePostWorkout = async (
     log: WorkoutLog,
     extraJoints: JointFeedback[],
-    newFavoriteSong?: string
+    newFavoriteSong?: string,
+    updatedNickname?: string
   ) => {
     await storage.saveWorkoutLog(log);
     for (const jf of extraJoints) {
       await storage.saveJointFeedback(jf);
     }
-    if (newFavoriteSong) {
+    if (newFavoriteSong || updatedNickname !== undefined) {
       await handleUpdatePreferences({
         ...preferences,
-        favorite_songs: [newFavoriteSong, ...preferences.favorite_songs].slice(
-          0,
-          12
-        ),
+        ...(newFavoriteSong
+          ? {
+              favorite_songs: [
+                newFavoriteSong,
+                ...preferences.favorite_songs,
+              ].slice(0, 12),
+            }
+          : {}),
+        ...(updatedNickname !== undefined
+          ? { user_nickname: updatedNickname }
+          : {}),
       });
     }
     await reloadAllData();
@@ -386,6 +400,7 @@ export function App() {
             <HistoryView
               logs={logs}
               stats={stats}
+              preferences={preferences}
               onSwitchToAdvanced={async () => {
                 await handleChangeTier("advanced");
                 setActiveTab("today");
@@ -455,12 +470,21 @@ export function App() {
             allExercises={allExercises}
             preferences={preferences}
             selectedFavoriteSong={selectedFavoriteSong}
+            initialStepIndex={playerResumeState?.stepIndex}
+            initialStartedAt={playerResumeState?.startedAt}
+            initialStepResults={playerResumeState?.stepResults}
+            initialDowngradedIds={playerResumeState?.downgradedIds}
+            initialReportedJoints={playerResumeState?.reportedJoints}
             onRecordJointDiscomfort={handleRecordJointDiscomfort}
             onFinishWorkout={(res) => {
               setPlayerSteps(null);
+              setPlayerResumeState(null);
               setPostModalData(res);
             }}
-            onExit={() => setPlayerSteps(null)}
+            onExit={() => {
+              setPlayerSteps(null);
+              setPlayerResumeState(null);
+            }}
           />
         )}
 
@@ -474,9 +498,27 @@ export function App() {
             reportedJoints={postModalData.reportedJoints}
             activeSongTitle={postModalData.playedSongTitle || selectedFavoriteSong}
             preferences={preferences}
+            totalCompletedCount={logs.length}
             onSaveComplete={handleSavePostWorkout}
+            onReturnToLastStep={() => {
+              const snap = postModalData;
+              const restoredResults = { ...snap.stepResultsSnapshot };
+              const lastIdx = Math.max(0, snap.stepsSnapshot.length - 1);
+              const lastStepId = snap.stepsSnapshot[lastIdx]?.step_id;
+              if (lastStepId) delete restoredResults[lastStepId];
+              setPostModalData(null);
+              setPlayerResumeState({
+                stepIndex: lastIdx,
+                startedAt: snap.startedAt,
+                stepResults: restoredResults,
+                downgradedIds: snap.downgradedIds,
+                reportedJoints: snap.reportedJoints,
+              });
+              setPlayerSteps(snap.stepsSnapshot);
+            }}
             onClose={() => {
               setPostModalData(null);
+              setPlayerResumeState(null);
               setActiveTab("history");
             }}
           />

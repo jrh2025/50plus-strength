@@ -224,6 +224,7 @@ export interface WorkoutLog {
   completed_exercises: CompletedExerciseLog[];
   downgraded_exercise_ids: string[];
   rest_checklist: string[];
+  user_nickname?: string;
 }
 
 export interface UserPreferences {
@@ -237,6 +238,7 @@ export interface UserPreferences {
   linked_tracks: LinkedMusicTrack[];
   active_music_id: string | null;
   language: AppLanguage;
+  user_nickname?: string;
   custom_day_map?: Partial<Record<DayOfWeek, DayOfWeek>> | null;
 }
 
@@ -288,6 +290,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   linked_tracks: [],
   active_music_id: "builtin_standing_tall",
   language: "zh-TW",
+  user_nickname: "",
   custom_day_map: null,
 };
 

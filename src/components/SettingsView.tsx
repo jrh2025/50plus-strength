@@ -24,7 +24,13 @@ import {
   serializeBackupWithCore,
   validateBackupWithCore,
 } from "../core/wasmBridge";
-import { coachVoice } from "../services/coachVoice";
+import {
+  coachVoice,
+  getAndroidTtsStatus,
+  installAndroidTtsData,
+  openAndroidTtsSettings,
+  type AndroidTtsStatus,
+} from "../services/coachVoice";
 import { BUILTIN_MUSIC_TRACKS } from "../core/builtinMusic";
 import { metronomeAudio } from "../services/metronomeAudio";
 import { musicPlayer, type MusicPlayerState } from "../services/musicPlayer";
@@ -56,8 +62,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [musicState, setMusicState] = useState<MusicPlayerState>(() =>
     musicPlayer.getState()
   );
+  const [ttsStatus, setTtsStatus] = useState<AndroidTtsStatus | null>(null);
 
   useEffect(() => musicPlayer.subscribe(setMusicState), []);
+
+  const refreshTtsStatus = React.useCallback(() => {
+    setTtsStatus(getAndroidTtsStatus(lang));
+  }, [lang]);
+
+  useEffect(() => {
+    refreshTtsStatus();
+    const timer = window.setTimeout(refreshTtsStatus, 1200);
+    window.addEventListener("focus", refreshTtsStatus);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refreshTtsStatus);
+    };
+  }, [refreshTtsStatus]);
 
   const updatePref = (patch: Partial<UserPreferences>) => {
     void onUpdatePreferences({ ...preferences, ...patch });
@@ -173,6 +194,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           ))}
         </div>
+      </section>
+
+      {/* 個人暱稱（用於問候、完成證明圖卡與完工語音祝賀） */}
+      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-2.5">
+        <h2 className="text-lg font-extrabold text-[#242926]">
+          {t("set_nickname_title")}
+        </h2>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            maxLength={20}
+            value={preferences.user_nickname ?? ""}
+            onChange={(e) => updatePref({ user_nickname: e.target.value })}
+            placeholder={t("set_nickname_ph")}
+            className="flex-1 rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-2.5 text-base font-bold text-[#242926]"
+          />
+          {(preferences.user_nickname ?? "").trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => updatePref({ user_nickname: "" })}
+              className="rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-3.5 py-2 text-sm font-bold text-[#555E58] shrink-0"
+            >
+              {t("set_nickname_clear")}
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-[#555E58]">{t("set_nickname_desc")}</p>
       </section>
 
       {/* 字體大小切換 */}
@@ -303,6 +351,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 true,
                 lang
               );
+              window.setTimeout(refreshTtsStatus, 600);
             }}
             className="btn-senior rounded-2xl bg-[#E3EEE8] text-[#27493C] font-bold text-sm flex items-center justify-center gap-1.5"
           >
@@ -318,6 +367,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {t("set_test_beat")}
           </button>
         </div>
+
+        {/* Android 缺語音包提醒與一鍵下載／設定引導 */}
+        {ttsStatus && ttsStatus.ready && !ttsStatus.supported && (
+          <div className="rounded-2xl bg-[#FFF6EC] border border-[#E8B888] p-3.5 space-y-2.5">
+            <div className="space-y-1">
+              <p className="text-sm font-extrabold text-[#943E22]">
+                {t("set_tts_missing_title")}
+              </p>
+              <p className="text-xs text-[#7C3419] leading-relaxed">
+                {t("set_tts_missing_desc")}
+              </p>
+              {ttsStatus.engineLabel && (
+                <p className="text-[11px] font-bold text-[#7C3419]/80">
+                  {t("set_tts_engine_label", { engine: ttsStatus.engineLabel })}
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  installAndroidTtsData();
+                  window.setTimeout(refreshTtsStatus, 1500);
+                }}
+                className="rounded-xl bg-[#B85A3A] text-white font-bold text-xs py-2.5 px-2"
+              >
+                {t("set_tts_install_btn")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openAndroidTtsSettings();
+                  window.setTimeout(refreshTtsStatus, 1500);
+                }}
+                className="rounded-xl bg-white border border-[#E8B888] text-[#7C3419] font-bold text-xs py-2.5 px-2"
+              >
+                {t("set_tts_settings_btn")}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between rounded-2xl bg-[#FAF7F0] p-3 border border-[#E2DAC8]">
           <span className="font-bold text-base">{t("set_beat_toggle")}</span>

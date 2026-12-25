@@ -134,4 +134,46 @@ class CoachVoiceService {
   }
 }
 
+export interface AndroidTtsStatus {
+  ready: boolean;
+  supported: boolean;
+  missingData: boolean;
+  enginePackage: string;
+  engineLabel: string;
+  hasGoogleTts: boolean;
+}
+
+export function getAndroidTtsStatus(lang: AppLanguage): AndroidTtsStatus | null {
+  const android = getAndroidBridge();
+  if (!android || typeof android.getTtsStatus !== "function") return null;
+  try {
+    const raw = android.getTtsStatus(BCP47_LOCALE_MAP[lang]);
+    return JSON.parse(raw) as AndroidTtsStatus;
+  } catch {
+    return null;
+  }
+}
+
+export function installAndroidTtsData(): boolean {
+  const android = getAndroidBridge();
+  if (!android || typeof android.installTtsData !== "function") return false;
+  try {
+    android.installTtsData();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function openAndroidTtsSettings(): boolean {
+  const android = getAndroidBridge();
+  if (!android || typeof android.openTtsSettings !== "function") return false;
+  try {
+    android.openTtsSettings();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const coachVoice = new CoachVoiceService();

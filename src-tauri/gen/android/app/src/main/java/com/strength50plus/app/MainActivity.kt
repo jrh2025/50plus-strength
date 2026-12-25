@@ -16,7 +16,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.util.Base64
 import android.view.View
 import android.view.WindowManager
@@ -40,7 +42,9 @@ class MainActivity : TauriActivity() {
   private var tts: TextToSpeech? = null
   private var ttsReady: Boolean = false
   private var pendingSpeech: PendingSpeech? = null
-  private var lastLangTag: String = "zh-TW"
+  private var lastLangTag: String = ""
+  private var currentTtsEnginePkg: String? = null
+  private var triedGoogleFallback: Boolean = false
   private var mediaPlayer: MediaPlayer? = null
 
   private data class PendingSpeech(
@@ -73,49 +77,226 @@ class MainActivity : TauriActivity() {
     initTts()
   }
 
-  private fun initTts() {
-    tts = TextToSpeech(this) { status ->
-      if (status == TextToSpeech.SUCCESS) {
-        val engine = tts ?: return@TextToSpeech
-        val speechAttrs = AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-          .build()
-        engine.setAudioAttributes(speechAttrs)
+  private val googleTtsPkg = "com.google.android.tts"
 
-        val candidates = listOf(
-          Locale.TAIWAN,
-          Locale.TRADITIONAL_CHINESE,
-          Locale.CHINESE
-        )
-        for (loc in candidates) {
-          val res = engine.setLanguage(loc)
-          if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
-            break
-          }
-        }
-        ttsReady = true
-        pendingSpeech?.let { item ->
-          pendingSpeech = null
-          speakInternal(item.text, item.rate, item.interrupt, item.langTag)
-        }
+  private fun hasGoogleTtsEngine(engine: TextToSpeech): Boolean {
+    return try {
+      engine.engines.any { it.name == googleTtsPkg }
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun currentEngineLabel(engine: TextToSpeech): String {
+    return try {
+      val pkg = currentTtsEnginePkg ?: engine.defaultEngine ?: ""
+      engine.engines.firstOrNull { it.name == pkg }?.label ?: pkg
+    } catch (_: Exception) {
+      currentTtsEnginePkg ?: ""
+    }
+  }
+
+  private fun matchesLocalePrefix(voiceLocale: Locale, langTag: String): Int {
+    val norm = voiceLocale.toLanguageTag().lowercase(Locale.ROOT).replace('_', '-')
+    val lang = voiceLocale.language.lowercase(Locale.ROOT)
+    val country = voiceLocale.country.uppercase(Locale.ROOT)
+    return when {
+      langTag.startsWith("en", ignoreCase = true) -> when {
+        norm == "en-us" -> 3
+        lang == "en" -> 2
+        else -> 0
+      }
+      langTag.startsWith("ja", ignoreCase = true) -> when {
+        norm == "ja-jp" -> 3
+        lang == "ja" -> 2
+        else -> 0
+      }
+      langTag.equals("zh-CN", ignoreCase = true) -> when {
+        norm == "zh-cn" || norm.startsWith("zh-hans") || norm.startsWith("cmn-hans") -> 3
+        lang == "zh" && (country == "CN" || country == "SG") -> 2
+        lang == "cmn" && country == "CN" -> 2
+        else -> 0
+      }
+      else -> when {
+        norm == "zh-tw" || norm.startsWith("zh-hant-tw") || norm.startsWith("cmn-hant-tw") -> 4
+        norm.startsWith("zh-hant") || norm.startsWith("cmn-hant") -> 3
+        lang == "zh" && (country == "TW" || country == "HK" || country == "MO") -> 2
+        lang == "cmn" && country == "TW" -> 2
+        else -> 0
       }
     }
   }
 
-  private fun applyTtsLocale(engine: TextToSpeech, langTag: String) {
-    val candidates = when {
-      langTag.startsWith("en", ignoreCase = true) -> listOf(Locale.US, Locale.ENGLISH)
-      langTag.startsWith("ja", ignoreCase = true) -> listOf(Locale.JAPAN, Locale.JAPANESE)
-      langTag.equals("zh-CN", ignoreCase = true) -> listOf(Locale.SIMPLIFIED_CHINESE, Locale.CHINA, Locale.CHINESE)
-      else -> listOf(Locale.TAIWAN, Locale.TRADITIONAL_CHINESE, Locale.CHINESE)
+  private fun pickBestInstalledVoice(engine: TextToSpeech, langTag: String): Voice? {
+    return try {
+      val allVoices = engine.voices ?: return null
+      allVoices
+        .filter { v ->
+          val features = v.features ?: emptySet()
+          !features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) &&
+            matchesLocalePrefix(v.locale, langTag) > 0
+        }
+        .sortedWith(
+          compareByDescending<Voice> { !it.isNetworkConnectionRequired }
+            .thenByDescending { matchesLocalePrefix(it.locale, langTag) }
+            .thenByDescending { it.quality }
+            .thenBy { it.latency }
+        )
+        .firstOrNull()
+    } catch (_: Exception) {
+      null
     }
-    for (loc in candidates) {
-      val res = engine.setLanguage(loc)
-      if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
-        return
+  }
+
+  private fun localeCandidates(langTag: String): List<Locale> {
+    return when {
+      langTag.startsWith("en", ignoreCase = true) -> listOf(
+        Locale.forLanguageTag("en-US"),
+        Locale.US,
+        Locale.ENGLISH
+      )
+      langTag.startsWith("ja", ignoreCase = true) -> listOf(
+        Locale.forLanguageTag("ja-JP"),
+        Locale.JAPAN,
+        Locale.JAPANESE
+      )
+      langTag.equals("zh-CN", ignoreCase = true) -> listOf(
+        Locale.forLanguageTag("zh-CN"),
+        Locale.forLanguageTag("zh-Hans-CN"),
+        Locale.SIMPLIFIED_CHINESE,
+        Locale.CHINA,
+        Locale.CHINESE
+      )
+      else -> listOf(
+        Locale.forLanguageTag("zh-TW"),
+        Locale.forLanguageTag("zh-Hant-TW"),
+        Locale.TAIWAN,
+        Locale.TRADITIONAL_CHINESE,
+        Locale.forLanguageTag("zh-HK"),
+        Locale.CHINESE
+      )
+    }
+  }
+
+  private fun initTts(preferredEnginePkg: String? = null) {
+    ttsReady = false
+    lastLangTag = ""
+    val oldEngine = tts
+    if (oldEngine != null) {
+      try {
+        oldEngine.stop()
+        oldEngine.shutdown()
+      } catch (_: Exception) {
+      }
+      tts = null
+    }
+
+    val listener = TextToSpeech.OnInitListener { status ->
+      if (status != TextToSpeech.SUCCESS) {
+        if (preferredEnginePkg == null && !triedGoogleFallback) {
+          triedGoogleFallback = true
+          runOnUiThread { initTts(googleTtsPkg) }
+        }
+        return@OnInitListener
+      }
+
+      val engine = tts ?: return@OnInitListener
+      currentTtsEnginePkg = preferredEnginePkg ?: try {
+        engine.defaultEngine
+      } catch (_: Exception) {
+        null
+      }
+
+      // 統一走 USAGE_MEDIA，避免部分舊機型將導航輔助音軌單獨靜音
+      val speechAttrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+      engine.setAudioAttributes(speechAttrs)
+
+      val targetLang = pendingSpeech?.langTag ?: "zh-TW"
+      val applied = applyTtsLocale(engine, targetLang)
+      if (!applied && !triedGoogleFallback && currentTtsEnginePkg != googleTtsPkg && hasGoogleTtsEngine(engine)) {
+        triedGoogleFallback = true
+        runOnUiThread { initTts(googleTtsPkg) }
+        return@OnInitListener
+      }
+
+      if (applied) {
+        lastLangTag = targetLang
+      }
+      ttsReady = true
+      pendingSpeech?.let { item ->
+        pendingSpeech = null
+        speakInternal(item.text, item.rate, item.interrupt, item.langTag)
       }
     }
+
+    tts = try {
+      if (!preferredEnginePkg.isNullOrBlank()) {
+        TextToSpeech(this, listener, preferredEnginePkg)
+      } else {
+        TextToSpeech(this, listener)
+      }
+    } catch (_: Exception) {
+      if (!preferredEnginePkg.isNullOrBlank()) {
+        try {
+          TextToSpeech(this, listener)
+        } catch (_: Exception) {
+          null
+        }
+      } else {
+        null
+      }
+    }
+  }
+
+  private fun applyTtsLocale(engine: TextToSpeech, langTag: String): Boolean {
+    // 優先遍歷 engine.voices 挑選已安裝的離線語音包（改善 Android 8/9 選錯網路語音導致靜音）
+    val bestVoice = pickBestInstalledVoice(engine, langTag)
+    if (bestVoice != null) {
+      val voiceRes = try {
+        engine.setVoice(bestVoice)
+      } catch (_: Exception) {
+        TextToSpeech.ERROR
+      }
+      if (voiceRes != TextToSpeech.ERROR && voiceRes != TextToSpeech.LANG_MISSING_DATA && voiceRes != TextToSpeech.LANG_NOT_SUPPORTED) {
+        return true
+      }
+    }
+
+    for (loc in localeCandidates(langTag)) {
+      val res = try {
+        engine.setLanguage(loc)
+      } catch (_: Exception) {
+        TextToSpeech.LANG_NOT_SUPPORTED
+      }
+      if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED && res != TextToSpeech.ERROR) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private fun checkTtsSupport(engine: TextToSpeech, langTag: String): Pair<Boolean, Boolean> {
+    if (pickBestInstalledVoice(engine, langTag) != null) {
+      return true to false
+    }
+    var missingData = false
+    for (loc in localeCandidates(langTag)) {
+      val avail = try {
+        engine.isLanguageAvailable(loc)
+      } catch (_: Exception) {
+        TextToSpeech.LANG_NOT_SUPPORTED
+      }
+      if (avail >= TextToSpeech.LANG_AVAILABLE) {
+        return true to false
+      }
+      if (avail == TextToSpeech.LANG_MISSING_DATA) {
+        missingData = true
+      }
+    }
+    return false to missingData
   }
 
   private fun speakInternal(
@@ -124,15 +305,27 @@ class MainActivity : TauriActivity() {
     interrupt: Boolean,
     langTag: String = "zh-TW"
   ) {
-    val engine = tts ?: return
+    val engine = tts ?: run {
+      pendingSpeech = PendingSpeech(text, rate, interrupt, langTag)
+      initTts()
+      return
+    }
     if (!ttsReady) {
       pendingSpeech = PendingSpeech(text, rate, interrupt, langTag)
       return
     }
     try {
       if (langTag != lastLangTag) {
-        applyTtsLocale(engine, langTag)
-        lastLangTag = langTag
+        val ok = applyTtsLocale(engine, langTag)
+        if (!ok && !triedGoogleFallback && currentTtsEnginePkg != googleTtsPkg && hasGoogleTtsEngine(engine)) {
+          triedGoogleFallback = true
+          pendingSpeech = PendingSpeech(text, rate, interrupt, langTag)
+          initTts(googleTtsPkg)
+          return
+        }
+        if (ok) {
+          lastLangTag = langTag
+        }
       }
       engine.setSpeechRate(rate.coerceIn(0.6f, 1.5f))
       engine.setPitch(1.02f)
@@ -279,6 +472,70 @@ class MainActivity : TauriActivity() {
         } catch (_: Exception) {
         }
       }
+    }
+
+    @JavascriptInterface
+    fun getTtsStatus(langTag: String): String {
+      val engine = tts
+      if (engine == null || !ttsReady) {
+        return JSONObject()
+          .put("ready", false)
+          .put("supported", false)
+          .put("missingData", false)
+          .put("enginePackage", currentTtsEnginePkg ?: "")
+          .put("engineLabel", "")
+          .put("hasGoogleTts", false)
+          .toString()
+      }
+      val (supported, missingData) = checkTtsSupport(engine, langTag)
+      return JSONObject()
+        .put("ready", true)
+        .put("supported", supported)
+        .put("missingData", missingData)
+        .put("enginePackage", currentTtsEnginePkg ?: "")
+        .put("engineLabel", currentEngineLabel(engine))
+        .put("hasGoogleTts", hasGoogleTtsEngine(engine))
+        .toString()
+    }
+
+    @JavascriptInterface
+    fun installTtsData(): Boolean {
+      runOnUiThread {
+        val targetPkg = currentTtsEnginePkg
+          ?: if (tts?.let { hasGoogleTtsEngine(it) } == true) googleTtsPkg else null
+        try {
+          val intent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+          if (!targetPkg.isNullOrBlank()) {
+            intent.setPackage(targetPkg)
+          }
+          startActivity(intent)
+        } catch (_: Exception) {
+          try {
+            startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+          } catch (_: Exception) {
+            try {
+              startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            } catch (_: Exception) {
+            }
+          }
+        }
+      }
+      return true
+    }
+
+    @JavascriptInterface
+    fun openTtsSettings(): Boolean {
+      runOnUiThread {
+        try {
+          startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+        } catch (_: Exception) {
+          try {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+          } catch (_: Exception) {
+          }
+        }
+      }
+      return true
     }
 
     @JavascriptInterface

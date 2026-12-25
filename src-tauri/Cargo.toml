@@ -2,7 +2,7 @@
 
 [package]
 name = "strength50plus-app"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "50+ 居家徒手肌力訓練 Tauri v2 Android 原生封裝"
 

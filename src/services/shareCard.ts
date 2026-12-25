@@ -45,12 +45,18 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+export interface ShareCardOptions {
+  nickname?: string;
+  totalSessions?: number;
+}
+
 /**
- * 繪製 1080x1350 溫暖手冊風格「今日運動打卡圖卡」PNG Blob（支援 4 國語言）
+ * 繪製 1080x1350 溫暖手冊風格「今日運動打卡圖卡」PNG Blob（支援 4 國語言與個人化完成證明）
  */
 export async function renderShareCardBlob(
   log: WorkoutLog,
-  lang: AppLanguage = "zh-TW"
+  lang: AppLanguage = "zh-TW",
+  options?: ShareCardOptions
 ): Promise<Blob> {
   const width = 1080;
   const height = 1350;
@@ -69,11 +75,22 @@ export async function renderShareCardBlob(
   const fontStack =
     '"Microsoft JhengHei", "PingFang TC", "Hiragino Sans", "Noto Sans TC", sans-serif';
 
+  const displayNick = (options?.nickname ?? log.user_nickname ?? "").trim();
+  const safeNick =
+    displayNick.length > 16 ? `${displayNick.slice(0, 16)}…` : displayNick;
+  const totalSessions =
+    typeof options?.totalSessions === "number" && options.totalSessions > 0
+      ? options.totalSessions
+      : null;
+
   const copy = {
     "zh-TW": {
-      header: "50+ 居家徒手肌力・今日運動打卡",
+      header: safeNick
+        ? `🏅 ${safeNick} 的今日完成證明`
+        : "50+ 居家徒手肌力・今日運動打卡",
       tier: isExpert ? "高階挑戰版" : isAdv ? "進階加強版" : "基礎版",
       totalMin: (m: number) => `總計 ${m} 分鐘${log.quick_mode ? " (快速版)" : ""}`,
+      sessionBadge: (n: number) => `累計第 ${n} 次`,
       doneTitle: "今日完成項目",
       skipped: "略過休息",
       sets: (n: number, d: boolean) => `完成 ${n} 組${d ? " (保護版)" : ""}`,
@@ -85,9 +102,12 @@ export async function renderShareCardBlob(
       footer: "保持自然呼吸、量力而為，每天強壯一點點！",
     },
     en: {
-      header: "50+ Home Strength・Daily Check-in",
+      header: safeNick
+        ? `🏅 ${safeNick}'s Workout Certificate`
+        : "50+ Home Strength・Daily Check-in",
       tier: isExpert ? "Expert Tier" : isAdv ? "Advanced Tier" : "Basic Tier",
       totalMin: (m: number) => `Total ${m} min${log.quick_mode ? " (Express)" : ""}`,
+      sessionBadge: (n: number) => `Session #${n}`,
       doneTitle: "Completed Today",
       skipped: "Skipped",
       sets: (n: number, d: boolean) => `${n} sets${d ? " (Gentle)" : ""}`,
@@ -99,9 +119,12 @@ export async function renderShareCardBlob(
       footer: "Breathe steadily, move safely, grow stronger every day!",
     },
     ja: {
-      header: "50+ おうち自重筋トレ・今日の記録",
+      header: safeNick
+        ? `🏅 ${safeNick} さんの本日の達成証明`
+        : "50+ おうち自重筋トレ・今日の記録",
       tier: isExpert ? "上級版" : isAdv ? "中級版" : "基礎版",
       totalMin: (m: number) => `合計 ${m} 分${log.quick_mode ? " (時短版)" : ""}`,
+      sessionBadge: (n: number) => `累計 ${n} 回目`,
       doneTitle: "本日の完了メニュー",
       skipped: "スキップ",
       sets: (n: number, d: boolean) => `${n} セット完了${d ? " (やさしい版)" : ""}`,
@@ -113,9 +136,12 @@ export async function renderShareCardBlob(
       footer: "息を止めずにマイペースで、毎日少しずつ強く！",
     },
     "zh-CN": {
-      header: "50+ 居家徒手肌力・今日运动打卡",
+      header: safeNick
+        ? `🏅 ${safeNick} 的今日完成证明`
+        : "50+ 居家徒手肌力・今日运动打卡",
       tier: isExpert ? "高阶挑战版" : isAdv ? "进阶加强版" : "基础版",
       totalMin: (m: number) => `总计 ${m} 分钟${log.quick_mode ? " (快速版)" : ""}`,
+      sessionBadge: (n: number) => `累计第 ${n} 次`,
       doneTitle: "今日完成项目",
       skipped: "跳过休息",
       sets: (n: number, d: boolean) => `完成 ${n} 组${d ? " (保护版)" : ""}`,
@@ -142,26 +168,49 @@ export async function renderShareCardBlob(
   ctx.fill();
 
   ctx.fillStyle = "#FAF7F0";
-  ctx.font = `bold 34px ${fontStack}`;
+  ctx.font = `bold ${safeNick.length > 10 ? 30 : 34}px ${fontStack}`;
   ctx.fillText(copy.header, 120, 148);
 
   ctx.font = `bold 48px ${fontStack}`;
   ctx.fillText(log.theme_zh || "50+ Strength", 120, 214);
 
-  ctx.fillStyle = accentSoft;
-  drawRoundedRect(ctx, 76, 282, 420, 74, 20);
-  ctx.fill();
-  ctx.fillStyle = accent;
-  ctx.font = `bold 30px ${fontStack}`;
-  ctx.fillText(`${log.date_iso}  |  ${copy.tier}`, 102, 330);
-
   const mins = Math.max(1, Math.round(log.duration_sec / 60));
-  ctx.fillStyle = "#EFE9DA";
-  drawRoundedRect(ctx, 520, 282, width - 596, 74, 20);
-  ctx.fill();
-  ctx.fillStyle = "#242926";
-  ctx.font = `bold 30px ${fontStack}`;
-  ctx.fillText(copy.totalMin(mins), 548, 330);
+  if (totalSessions) {
+    ctx.fillStyle = accentSoft;
+    drawRoundedRect(ctx, 76, 282, 360, 74, 20);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.font = `bold 26px ${fontStack}`;
+    ctx.fillText(`${log.date_iso}｜${copy.tier}`, 96, 329);
+
+    ctx.fillStyle = "#EFE9DA";
+    drawRoundedRect(ctx, 452, 282, 300, 74, 20);
+    ctx.fill();
+    ctx.fillStyle = "#242926";
+    ctx.font = `bold 26px ${fontStack}`;
+    ctx.fillText(copy.totalMin(mins), 474, 329);
+
+    ctx.fillStyle = accentSoft;
+    drawRoundedRect(ctx, 768, 282, width - 844, 74, 20);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.font = `bold 26px ${fontStack}`;
+    ctx.fillText(copy.sessionBadge(totalSessions), 792, 329);
+  } else {
+    ctx.fillStyle = accentSoft;
+    drawRoundedRect(ctx, 76, 282, 420, 74, 20);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.font = `bold 30px ${fontStack}`;
+    ctx.fillText(`${log.date_iso}  |  ${copy.tier}`, 102, 330);
+
+    ctx.fillStyle = "#EFE9DA";
+    drawRoundedRect(ctx, 520, 282, width - 596, 74, 20);
+    ctx.fill();
+    ctx.fillStyle = "#242926";
+    ctx.font = `bold 30px ${fontStack}`;
+    ctx.fillText(copy.totalMin(mins), 548, 330);
+  }
 
   ctx.fillStyle = "#FFFFFF";
   drawRoundedRect(ctx, 76, 390, width - 152, 480, 28);
@@ -261,9 +310,10 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 export async function shareOrDownloadCard(
   log: WorkoutLog,
-  lang: AppLanguage = "zh-TW"
+  lang: AppLanguage = "zh-TW",
+  options?: ShareCardOptions
 ): Promise<"shared" | "downloaded"> {
-  const blob = await renderShareCardBlob(log, lang);
+  const blob = await renderShareCardBlob(log, lang, options);
   const filename = `50plus-strength-${log.date_iso}.png`;
   const shareTitle = `50+ Strength | ${log.date_iso}`;
   const shareText = `${log.theme_zh}${

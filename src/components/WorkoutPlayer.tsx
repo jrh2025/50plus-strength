@@ -3,6 +3,7 @@ import {
   Bell,
   BellOff,
   Check,
+  ChevronLeft,
   ChevronRight,
   Info,
   Music,
@@ -34,19 +35,38 @@ import { wakeLock } from "../services/wakeLock";
 import { AnimatedExerciseVisual } from "./AnimatedExerciseVisual";
 import { localizeDayPlan, localizeWorkoutStep, useI18n } from "../i18n";
 
+export interface StepCompletionRecord {
+  exercise_id: string;
+  name_zh: string;
+  skipped: boolean;
+  downgraded: boolean;
+  isLeftUnilateral: boolean;
+  isSideSwitch: boolean;
+}
+
+export interface WorkoutFinishPayload {
+  durationSec: number;
+  completedExercises: CompletedExerciseLog[];
+  downgradedIds: string[];
+  reportedJoints: JointArea[];
+  playedSongTitle?: string;
+  stepsSnapshot: WorkoutStep[];
+  startedAt: number;
+  stepResultsSnapshot: Record<string, StepCompletionRecord>;
+}
+
 interface WorkoutPlayerProps {
   dayPlan: DayPlan;
   initialSteps: WorkoutStep[];
   allExercises: Exercise[];
   preferences: UserPreferences;
   selectedFavoriteSong?: string;
-  onFinishWorkout: (result: {
-    durationSec: number;
-    completedExercises: CompletedExerciseLog[];
-    downgradedIds: string[];
-    reportedJoints: JointArea[];
-    playedSongTitle?: string;
-  }) => void;
+  initialStepIndex?: number;
+  initialStartedAt?: number;
+  initialStepResults?: Record<string, StepCompletionRecord>;
+  initialDowngradedIds?: string[];
+  initialReportedJoints?: JointArea[];
+  onFinishWorkout: (result: WorkoutFinishPayload) => void;
   onRecordJointDiscomfort: (
     area: JointArea,
     exerciseId: string | null,
@@ -61,6 +81,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
   allExercises,
   preferences,
   selectedFavoriteSong,
+  initialStepIndex = 0,
+  initialStartedAt,
+  initialStepResults,
+  initialDowngradedIds,
+  initialReportedJoints,
   onFinishWorkout,
   onRecordJointDiscomfort,
   onExit,
@@ -80,8 +105,12 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
         return t("phase_cooldown");
     }
   };
+  const clampedInitialIndex = Math.min(
+    Math.max(0, initialStepIndex),
+    Math.max(0, initialSteps.length - 1)
+  );
   const [steps, setSteps] = useState<WorkoutStep[]>(initialSteps);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(clampedInitialIndex);
   const [isPaused, setIsPaused] = useState(false);
 
   // 播放器本地語音與音效開關
@@ -96,10 +125,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
 
   // 計時器與次數倒數狀態
   const [secondsLeft, setSecondsLeft] = useState<number>(
-    initialSteps[0]?.target_seconds ?? 30
+    initialSteps[clampedInitialIndex]?.target_seconds ?? 30
   );
   const [totalStepSeconds, setTotalStepSeconds] = useState<number>(
-    initialSteps[0]?.target_seconds ?? 30
+    initialSteps[clampedInitialIndex]?.target_seconds ?? 30
   );
   const [autoCountEnabled, setAutoCountEnabled] = useState(true);
   const [currentRepCount, setCurrentRepCount] = useState(0);
@@ -116,15 +145,19 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
   const [selectedJoint, setSelectedJoint] = useState<JointArea>("knee");
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
-  // 統計本次已完成與降階／略過紀錄
-  const startedAtRef = useRef<number>(Date.now());
+  // 統計本次已完成與降階／略過紀錄（改為依 step_id 記錄，回上一步重做絕不重複累加）
+  const startedAtRef = useRef<number>(initialStartedAt ?? Date.now());
   const halfwaySpokenRef = useRef<boolean>(false);
   const lastFiveSpokenRef = useRef<boolean>(false);
-  const [completedMap, setCompletedMap] = useState<
-    Record<string, CompletedExerciseLog>
-  >({});
-  const [downgradedIds, setDowngradedIds] = useState<string[]>([]);
-  const [reportedJoints, setReportedJoints] = useState<JointArea[]>([]);
+  const stepResultsRef = useRef<Record<string, StepCompletionRecord>>(
+    initialStepResults ? { ...initialStepResults } : {}
+  );
+  const [downgradedIds, setDowngradedIds] = useState<string[]>(
+    initialDowngradedIds ?? []
+  );
+  const [reportedJoints, setReportedJoints] = useState<JointArea[]>(
+    initialReportedJoints ?? []
+  );
 
   const rawCurrentStep = steps[currentIndex];
   const currentStep = useMemo(
@@ -266,32 +299,70 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prepCountdown, isPaused, currentStep?.step_id]);
 
-  // 紀錄完成某個主訓練步驟
+  // 依步驟 ID 記錄完成或略過（可被覆寫或清除，避免回上一步時重複計數）
   const recordStepCompletion = (step: WorkoutStep, skipped: boolean) => {
     if (!step.exercise_id) return;
-    setCompletedMap((prev) => {
-      const existing = prev[step.exercise_id!];
-      const isLeftStep =
-        step.kind === "unilateral_reps" &&
-        Boolean(
-          rawCurrentStep?.side_label === "左側" ||
-            step.side_label?.includes("左") ||
-            step.side_label?.toLowerCase().includes("left")
-        );
-      const incrementSet =
-        !skipped && step.step_type !== "side_switch" && !isLeftStep ? 1 : 0;
-      return {
-        ...prev,
-        [step.exercise_id!]: {
-          exercise_id: step.exercise_id!,
-          name_zh: step.title_zh,
-          completed_sets: (existing?.completed_sets ?? 0) + incrementSet,
-          was_downgraded:
-            Boolean(existing?.was_downgraded) || step.is_downgraded,
-          was_skipped: skipped && (existing?.completed_sets ?? 0) === 0,
-        },
-      };
-    });
+    const isLeftUnilateral =
+      step.kind === "unilateral_reps" &&
+      Boolean(
+        rawCurrentStep?.side_label === "左側" ||
+          step.side_label?.includes("左") ||
+          step.side_label?.toLowerCase().includes("left")
+      );
+    stepResultsRef.current[step.step_id] = {
+      exercise_id: step.exercise_id,
+      name_zh: step.title_zh,
+      skipped,
+      downgraded: step.is_downgraded,
+      isLeftUnilateral,
+      isSideSwitch: step.step_type === "side_switch",
+    };
+  };
+
+  // 由 stepResultsRef 彙算精準的動作完成清單
+  const buildCompletedExercises = (
+    stepList: WorkoutStep[]
+  ): CompletedExerciseLog[] => {
+    const order: string[] = [];
+    const map: Record<string, CompletedExerciseLog> = {};
+    for (const st of stepList) {
+      const rec = stepResultsRef.current[st.step_id];
+      if (!rec) continue;
+      if (!map[rec.exercise_id]) {
+        order.push(rec.exercise_id);
+        map[rec.exercise_id] = {
+          exercise_id: rec.exercise_id,
+          name_zh: rec.name_zh,
+          completed_sets: 0,
+          was_downgraded: false,
+          was_skipped: false,
+        };
+      }
+      const entry = map[rec.exercise_id];
+      const inc = !rec.skipped && !rec.isSideSwitch && !rec.isLeftUnilateral ? 1 : 0;
+      entry.completed_sets += inc;
+      entry.was_downgraded = entry.was_downgraded || rec.downgraded;
+      entry.name_zh = rec.name_zh;
+      if (rec.skipped && entry.completed_sets === 0) {
+        entry.was_skipped = true;
+      } else if (entry.completed_sets > 0) {
+        entry.was_skipped = false;
+      }
+    }
+    return order.map((id) => map[id]);
+  };
+
+  // 嚴格逐格退回正前一個步驟（含休息／換邊畫面），並清除受影響步驟之完成標記
+  const goToPrevious = () => {
+    if (currentIndex <= 0) return;
+    metronomeAudio.unlock();
+    coachVoice.stop();
+    setIsPaused(false);
+    const curStepId = steps[currentIndex]?.step_id;
+    const prevStepId = steps[currentIndex - 1]?.step_id;
+    if (curStepId) delete stepResultsRef.current[curStepId];
+    if (prevStepId) delete stepResultsRef.current[prevStepId];
+    setCurrentIndex((i) => Math.max(0, i - 1));
   };
 
   const advanceToNext = (skipped = false) => {
@@ -301,34 +372,18 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
 
     if (currentIndex + 1 >= steps.length) {
       metronomeAudio.playCompleteChord(soundOn);
+      const nick = (preferences.user_nickname ?? "").trim();
       coachVoice.speak(
-        t("voice_finish_all"),
+        nick
+          ? t("voice_finish_all_named", { name: nick })
+          : t("voice_finish_all"),
         voiceOn,
         preferences.voice_rate,
         true,
         lang
       );
       const durationSec = Math.round((Date.now() - startedAtRef.current) / 1000);
-      const list = Object.values(completedMap);
-      if (currentStep.exercise_id) {
-        const idx = list.findIndex(
-          (x) => x.exercise_id === currentStep.exercise_id
-        );
-        if (idx >= 0) {
-          list[idx] = {
-            ...list[idx],
-            completed_sets: list[idx].completed_sets + (skipped ? 0 : 1),
-          };
-        } else {
-          list.push({
-            exercise_id: currentStep.exercise_id,
-            name_zh: currentStep.title_zh,
-            completed_sets: skipped ? 0 : 1,
-            was_downgraded: currentStep.is_downgraded,
-            was_skipped: skipped,
-          });
-        }
-      }
+      const list = buildCompletedExercises(steps);
       onFinishWorkout({
         durationSec,
         completedExercises: list,
@@ -338,6 +393,9 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
           musicState.currentTrack?.title ??
           activeLinkedTrack?.title ??
           (selectedFavoriteSong || undefined),
+        stepsSnapshot: steps,
+        startedAt: startedAtRef.current,
+        stepResultsSnapshot: { ...stepResultsRef.current },
       });
       return;
     }
@@ -777,25 +835,34 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                 </div>
               )}
 
-              <div className="flex gap-2.5">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={goToPrevious}
+                  disabled={currentIndex === 0}
+                  className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  {t("player_prev_step")}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setSecondsLeft((s) => s + 15);
                     setTotalStepSeconds((t) => t + 15);
                   }}
-                  className="btn-senior flex-1 rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] font-bold text-base flex items-center justify-center gap-1"
+                  className="btn-senior flex-1 rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Plus className="w-4 h-4" />
                   {t("player_rest_add15")}
                 </button>
                 <button
                   type="button"
                   onClick={() => advanceToNext(false)}
-                  className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-base flex items-center justify-center gap-1"
+                  className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1"
                 >
                   {t("player_ready_next")}
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -889,16 +956,27 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                   <div className="text-5xl font-black text-[#B85A3A] tabular-nums">
                     {prepCountdown}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      metronomeAudio.playStartGo(soundOn);
-                      setPrepCountdown(0);
-                    }}
-                    className="rounded-xl bg-[#B85A3A] px-5 py-2 text-sm font-bold text-white"
-                  >
-                    {t("player_start_now")}
-                  </button>
+                  <div className="flex justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={goToPrevious}
+                      disabled={currentIndex === 0}
+                      className="rounded-xl bg-white border border-[#E2DAC8] px-4 py-2 text-sm font-bold text-[#242926] flex items-center justify-center gap-0.5 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      {t("player_prev_step")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        metronomeAudio.playStartGo(soundOn);
+                        setPrepCountdown(0);
+                      }}
+                      className="rounded-xl bg-[#B85A3A] px-5 py-2 text-sm font-bold text-white"
+                    >
+                      {t("player_start_now")}
+                    </button>
+                  </div>
                 </div>
               ) : isRep ? (
                 <div className="rounded-2xl bg-[#FAF7F0] p-3 border border-[#E2DAC8] space-y-2">
@@ -975,8 +1053,17 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                   <div className="flex gap-2">
                     <button
                       type="button"
+                      onClick={goToPrevious}
+                      disabled={currentIndex === 0}
+                      className="btn-senior rounded-2xl bg-white border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      {t("player_prev_step")}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setIsPaused((p) => !p)}
-                      className="btn-senior w-24 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1"
+                      className="btn-senior w-20 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1 shrink-0"
                     >
                       {isPaused ? (
                         <>
@@ -991,9 +1078,9 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                     <button
                       type="button"
                       onClick={() => advanceToNext(false)}
-                      className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-extrabold text-base flex items-center justify-center gap-1.5 shadow-sm"
+                      className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-extrabold text-sm flex items-center justify-center gap-1 shadow-sm"
                     >
-                      <Check className="w-5 h-5" />
+                      <Check className="w-4 h-4" />
                       {t("player_set_done_btn")}
                     </button>
                   </div>
@@ -1055,8 +1142,17 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        onClick={goToPrevious}
+                        disabled={currentIndex === 0}
+                        className="btn-senior rounded-2xl bg-white border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        {t("player_prev_step")}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setIsPaused((p) => !p)}
-                        className="btn-senior flex-1 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1.5"
+                        className="btn-senior flex-1 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1"
                       >
                         {isPaused ? (
                           <>
@@ -1072,7 +1168,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                       <button
                         type="button"
                         onClick={() => advanceToNext(false)}
-                        className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                        className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1"
                       >
                         <SkipForward className="w-4 h-4" />
                         {t("player_next_step")}

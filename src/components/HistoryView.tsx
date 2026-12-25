@@ -13,6 +13,7 @@ import {
 import {
   formatLocalDateIso,
   type ProgressStats,
+  type UserPreferences,
   type WorkoutLog,
 } from "../core/types";
 import { shareOrDownloadCard } from "../services/shareCard";
@@ -21,6 +22,7 @@ import { useI18n } from "../i18n";
 interface HistoryViewProps {
   logs: WorkoutLog[];
   stats: ProgressStats | null;
+  preferences: UserPreferences;
   onSwitchToAdvanced: () => void;
   onDeleteLog: (id: string) => Promise<void>;
 }
@@ -28,6 +30,7 @@ interface HistoryViewProps {
 export const HistoryView: React.FC<HistoryViewProps> = ({
   logs,
   stats,
+  preferences,
   onSwitchToAdvanced,
   onDeleteLog,
 }) => {
@@ -71,10 +74,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   const selectedLogs = logsByDate[selectedDateIso] ?? [];
 
+  const sessionNumberById = useMemo(() => {
+    const map: Record<string, number> = {};
+    const sortedAsc = [...logs].sort((a, b) =>
+      a.completed_at.localeCompare(b.completed_at)
+    );
+    sortedAsc.forEach((entry, idx) => {
+      map[entry.id] = idx + 1;
+    });
+    return map;
+  }, [logs]);
+
   const handleShare = async (log: WorkoutLog) => {
     setShareMsg(t("share_generating"));
     try {
-      const res = await shareOrDownloadCard(log, lang);
+      const nick = (log.user_nickname || preferences.user_nickname || "").trim();
+      const res = await shareOrDownloadCard(log, lang, {
+        nickname: nick,
+        totalSessions: sessionNumberById[log.id],
+      });
       setShareMsg(
         res === "shared" ? t("share_ok_native") : t("share_ok_download")
       );

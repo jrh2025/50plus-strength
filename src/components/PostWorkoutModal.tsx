@@ -30,11 +30,14 @@ interface PostWorkoutModalProps {
   reportedJoints: JointArea[];
   activeSongTitle?: string;
   preferences: UserPreferences;
+  totalCompletedCount: number;
   onSaveComplete: (
     log: WorkoutLog,
     extraJointFeedback: JointFeedback[],
-    newFavoriteSong?: string
+    newFavoriteSong?: string,
+    updatedNickname?: string
   ) => Promise<void>;
+  onReturnToLastStep?: () => void;
   onClose: () => void;
 }
 
@@ -46,7 +49,9 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
   reportedJoints,
   activeSongTitle,
   preferences,
+  totalCompletedCount,
   onSaveComplete,
+  onReturnToLastStep,
   onClose,
 }) => {
   const { lang, t } = useI18n();
@@ -69,6 +74,9 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
     return Array.from(new Set(merged));
   }, [preferences.favorite_songs]);
   const [notes, setNotes] = useState("");
+  const [nickname, setNickname] = useState<string>(
+    (preferences.user_nickname ?? "").trim()
+  );
   const [selectedJoints, setSelectedJoints] =
     useState<JointArea[]>(reportedJoints);
   const [savedLog, setSavedLog] = useState<WorkoutLog | null>(null);
@@ -87,6 +95,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
     try {
       const now = new Date();
       const dateIso = formatLocalDateIso(now);
+      const trimmedNick = nickname.trim();
       const log: WorkoutLog = {
         id: `log_${Date.now()}`,
         date_iso: dateIso,
@@ -102,6 +111,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
         completed_exercises: completedExercises,
         downgraded_exercise_ids: downgradedIds,
         rest_checklist: [],
+        user_nickname: trimmedNick,
       };
 
       const newlyChecked = selectedJoints.filter(
@@ -123,7 +133,10 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
           ? trimmedSong
           : undefined;
 
-      await onSaveComplete(log, extraFeedback, shouldAddSong);
+      const prevNick = (preferences.user_nickname ?? "").trim();
+      const updatedNick = trimmedNick !== prevNick ? trimmedNick : undefined;
+
+      await onSaveComplete(log, extraFeedback, shouldAddSong, updatedNick);
       setSavedLog(log);
     } finally {
       setSaving(false);
@@ -134,7 +147,10 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
     if (!savedLog) return;
     setShareStatus(t("share_generating"));
     try {
-      const res = await shareOrDownloadCard(savedLog, lang);
+      const res = await shareOrDownloadCard(savedLog, lang, {
+        nickname: savedLog.user_nickname,
+        totalSessions: totalCompletedCount + 1,
+      });
       setShareStatus(
         res === "shared" ? t("share_ok_native") : t("share_ok_download")
       );
@@ -286,6 +302,21 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
               )}
             </div>
 
+            {/* 完成證明暱稱（選填，同步存回設定） */}
+            <div className="space-y-1.5">
+              <label className="font-bold text-sm text-[#555E58]">
+                {t("post_nickname_label")}
+              </label>
+              <input
+                type="text"
+                maxLength={20}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                placeholder={t("post_nickname_ph")}
+                className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base font-bold text-[#242926]"
+              />
+            </div>
+
             {/* 心情小記 */}
             <div className="space-y-1.5">
               <label className="font-bold text-sm text-[#555E58]">
@@ -308,6 +339,16 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
             >
               {saving ? t("post_saving") : t("post_save_btn")}
             </button>
+
+            {onReturnToLastStep && (
+              <button
+                type="button"
+                onClick={onReturnToLastStep}
+                className="w-full rounded-2xl bg-white border border-[#E2DAC8] py-2.5 text-sm font-bold text-[#555E58]"
+              >
+                {t("post_return_last_step")}
+              </button>
+            )}
           </>
         ) : (
           /* 儲存完成後的 LINE 打卡圖卡分享畫面 */
