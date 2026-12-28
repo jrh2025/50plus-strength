@@ -248,7 +248,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <h2 className="text-lg font-extrabold text-[#242926]">
           {t("set_font_title")}
         </h2>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
           {[
             { value: "normal" as FontScale, label: t("set_font_normal") },
             { value: "large" as FontScale, label: t("set_font_large") },
@@ -337,7 +337,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p className="text-sm font-bold text-[#555E58]">
             {t("set_rate_label")}
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
             {[
               { rate: 0.85, label: t("set_rate_slow") },
               { rate: 0.95, label: t("set_rate_std") },

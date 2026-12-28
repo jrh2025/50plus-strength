@@ -159,8 +159,7 @@ export function installAndroidTtsData(): boolean {
   const android = getAndroidBridge();
   if (!android || typeof android.installTtsData !== "function") return false;
   try {
-    android.installTtsData();
-    return true;
+    return android.installTtsData() !== false;
   } catch {
     return false;
   }
@@ -170,8 +169,7 @@ export function openAndroidTtsSettings(): boolean {
   const android = getAndroidBridge();
   if (!android || typeof android.openTtsSettings !== "function") return false;
   try {
-    android.openTtsSettings();
-    return true;
+    return android.openTtsSettings() !== false;
   } catch {
     return false;
   }

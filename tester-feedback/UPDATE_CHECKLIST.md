@@ -29,6 +29,7 @@
 - [x] **關節「略過此動作」改跳過同動作剩餘全部組數**：修正 `WorkoutPlayer.tsx` 濾掉後續同 `exercise_id` 所有步驟（含 `side_switch`）並清理開頭／連續／緩和前殘留休息步；基礎版關節面板改用 `player_joint_modal_desc_basic` 移除誤導的「改做保護版」字樣（實測略過「椅子坐站」後步驟 25 → 22，後續 19 步均未重現）。（完成時間：2026-12-28 11:41）
 - [x] **關節保護卡過濾與 `MediaPlayer` 錯誤回呼**：`TodayView.tsx` 與 `App.tsx` 過濾已降階／同 ID 項目避免寫入無效 override；`MainActivity.kt` `playLocalMusic` 錯誤與不合法 URI 一律回呼 `__onAndroidMusicError`，同步更新 `nativeBridge.ts` 與 `musicPlayer.ts` 重置播放狀態。（完成時間：2026-12-28 11:41）
 - [x] **刪除按鈕 `aria-label` 四語化與版本號升至 `v1.0.2`**：`HistoryView.tsx` 刪除按鈕改用 `t("hist_delete_ok")`；更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`ui.ts`（301 keys 四語完全對齊）、`README.md`，並完成簽章 AAB／APK 打包與 16 KB 對齊驗證。（完成時間：2026-12-28 11:41）
+- [x] **補修第三輪複測 2 項 P1（維持 `v1.0.2` 重打包）**：`coachVoice.ts` 的 `installAndroidTtsData()`／`openAndroidTtsSettings()` 改回傳 `!== false`（端到端實測兩按鈕失敗皆顯示 `set_tts_open_failed`）；`SettingsView.tsx` 將字體大小與語音語速 3 格調為 `grid-cols-1 min-[360px]:grid-cols-3`（實測 `320×568` 特大字體全單行零換行、`360×800` 維持 3 欄）；重打包簽章 AAB／APK 驗證通過。（完成時間：2026-12-28 12:36）
 
 ---
 
