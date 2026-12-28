@@ -3,7 +3,9 @@ use wasm_bindgen::prelude::*;
 use workout_core::{
     all_exercises, all_tiers_metadata, build_day_plan, compile_workout_steps,
     compute_progress_stats, create_backup_json as core_create_backup, filter_recent_joint_feedback,
-    validate_backup_json as core_validate_backup, weekly_templates, BackupEnvelope,
+    validate_backup_json as core_validate_backup,
+    validate_backup_json_with_today as core_validate_backup_with_today,
+    weekly_templates, BackupEnvelope,
     BuildDayPlanRequest, DayPlan, DifficultyTier, JointFeedback, WorkoutLog,
 };
 
@@ -89,5 +91,21 @@ pub fn create_backup_json(payload_json: &str) -> Result<String, JsValue> {
 #[wasm_bindgen]
 pub fn validate_backup_json(backup_str: &str) -> Result<String, JsValue> {
     let envelope = core_validate_backup(backup_str).map_err(|e| JsValue::from_str(&e))?;
+    serde_json::to_string(&envelope).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// 依裝置當日日期（YYYY-MM-DD）嚴格校驗匯入之備份 JSON，阻擋偽造未來 exported_at
+#[wasm_bindgen]
+pub fn validate_backup_json_with_today(
+    backup_str: &str,
+    today_iso: &str,
+) -> Result<String, JsValue> {
+    let today_opt = if today_iso.trim().is_empty() {
+        None
+    } else {
+        Some(today_iso.trim())
+    };
+    let envelope = core_validate_backup_with_today(backup_str, today_opt)
+        .map_err(|e| JsValue::from_str(&e))?;
     serde_json::to_string(&envelope).map_err(|e| JsValue::from_str(&e.to_string()))
 }

@@ -51,6 +51,7 @@ declare global {
       title?: string;
       uri?: string;
     }) => void;
+    __onAndroidMusicError?: (payload: { message?: string }) => void;
     __onAndroidBackupExported?: (payload: AndroidBackupExportResult) => void;
     __onAndroidCardShared?: (payload: AndroidCardShareResult) => void;
   }

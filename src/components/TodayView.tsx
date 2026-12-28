@@ -321,7 +321,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeTier("basic")}
-            className={`py-2 rounded-xl text-sm font-bold transition whitespace-nowrap ${
+            className={`min-w-0 py-2 px-1 rounded-xl text-sm font-bold transition whitespace-nowrap truncate ${
               preferences.tier === "basic"
                 ? "bg-[#3D6B59] text-white shadow-sm"
                 : "text-[#555E58] hover:text-[#242926]"
@@ -332,7 +332,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeTier("advanced")}
-            className={`py-2 rounded-xl text-sm font-bold transition whitespace-nowrap ${
+            className={`min-w-0 py-2 px-1 rounded-xl text-sm font-bold transition whitespace-nowrap truncate ${
               preferences.tier === "advanced"
                 ? "bg-[#B85A3A] text-white shadow-sm"
                 : "text-[#555E58] hover:text-[#242926]"
@@ -343,7 +343,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeTier("expert")}
-            className={`py-2 rounded-xl text-sm font-bold transition whitespace-nowrap ${
+            className={`min-w-0 py-2 px-1 rounded-xl text-sm font-bold transition whitespace-nowrap truncate ${
               preferences.tier === "expert"
                 ? "bg-[#5A5475] text-white shadow-sm"
                 : "text-[#555E58] hover:text-[#242926]"
@@ -354,7 +354,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
 
         {/* 星期一到日快速切換列 */}
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-1">
           {DAY_OF_WEEK_ORDER.map((d) => {
             const active = selectedDay === d.value;
             return (
@@ -362,7 +362,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 key={d.value}
                 type="button"
                 onClick={() => onSelectDay(d.value)}
-                className={`py-2.5 rounded-xl text-sm font-bold transition border ${
+                className={`min-w-0 py-2.5 px-1 rounded-xl text-sm font-bold transition border truncate ${
                   active
                     ? `${accentBg} text-white border-transparent shadow-sm`
                     : "bg-[#FAF7F0] text-[#242926] border-[#E2DAC8] hover:bg-[#EFE9DA]"
@@ -590,9 +590,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
           {/* 關節保護主動提醒卡 */}
           {localizedPlan.joint_suggestions.length > 0 && (() => {
-            const replaceableCount = localizedPlan.joint_suggestions.filter(
-              (s) => s.suggested_exercise_id !== s.original_exercise_id
-            ).length;
+            const replaceableCount = localizedPlan.joint_suggestions.filter((s) => {
+              if (s.suggested_exercise_id === s.original_exercise_id) return false;
+              const matchedItem = localizedPlan.items.find(
+                (it) => it.original_exercise_id === s.original_exercise_id
+              );
+              return !matchedItem || matchedItem.exercise.id !== s.suggested_exercise_id;
+            }).length;
             return (
               <section className="rounded-3xl bg-[#FFF6EC] border border-[#E8B888] p-4 space-y-3">
                 <div className="flex items-start gap-3">
@@ -675,11 +679,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <p className="text-4xl font-extrabold tracking-wider text-[#3D6B59]">
                   {formatTimer(walkRemainingSec)}
                 </p>
-                <div className="flex gap-2 justify-center">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setWalkRunning((r) => !r)}
-                    className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-base px-4"
+                    className="btn-senior rounded-2xl bg-[#3D6B59] text-white font-bold text-sm px-2.5 py-2 leading-snug text-center"
                   >
                     {walkRunning ? t("walk_pause") : t("walk_start")}
                   </button>
@@ -687,7 +691,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     type="button"
                     onClick={() => handleSaveRecoveryOrRest(false)}
                     disabled={savingSimple}
-                    className="btn-senior flex-1 rounded-2xl bg-[#E3EEE8] text-[#27493C] font-bold text-base px-4 border border-[#3D6B59]/30"
+                    className="btn-senior rounded-2xl bg-[#E3EEE8] text-[#27493C] font-bold text-sm px-2.5 py-2 leading-snug text-center border border-[#3D6B59]/30"
                   >
                     {t("walk_done_btn")}
                   </button>
@@ -696,7 +700,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm font-bold text-[#242926]">
-                  <Music className="w-4 h-4 text-[#3D6B59]" />
+                  <Music className="w-4 h-4 text-[#3D6B59] shrink-0" />
                   {t("walk_song_label")}
                 </label>
                 <input
@@ -704,7 +708,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   value={quickSong}
                   onChange={(e) => setQuickSong(e.target.value)}
                   placeholder={t("walk_song_ph")}
-                  className="w-full rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-3 text-base"
+                  className="min-w-0 w-full rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-3 text-base"
                 />
               </div>
 
@@ -771,7 +775,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   value={quickSong}
                   onChange={(e) => setQuickSong(e.target.value)}
                   placeholder={t("rest_song_ph")}
-                  className="w-full rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-3 text-base"
+                  className="min-w-0 w-full rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-3 text-base"
                 />
               </div>
 

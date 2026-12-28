@@ -663,24 +663,35 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
       }
     }
 
-    // 略過動作時一併解除暫停，讓下一步正常倒數／開始
+    // 略過動作時一併解除暫停，並移除後續同動作所有剩餘組數與多餘休息步
     clearAutoAdvanceTimer();
     lastAdvancedKeyRef.current = null;
     setIsPaused(false);
     if (exId) {
-      let nextIdx = currentIndex + 1;
-      while (
-        nextIdx < steps.length &&
-        (steps[nextIdx].exercise_id === exId ||
-          steps[nextIdx].step_type === "side_switch")
-      ) {
-        nextIdx += 1;
-      }
       recordStepCompletion(currentStep, true);
-      if (nextIdx >= steps.length) {
+      const remainingRaw = steps
+        .slice(currentIndex + 1)
+        .filter((st) => st.exercise_id !== exId);
+      const cleaned: WorkoutStep[] = [];
+      for (const st of remainingRaw) {
+        if (st.step_type === "rest") {
+          if (cleaned.length === 0) continue;
+          if (cleaned[cleaned.length - 1].step_type === "rest") continue;
+        }
+        if (
+          st.phase === "cooldown" &&
+          cleaned.length > 0 &&
+          cleaned[cleaned.length - 1].step_type === "rest"
+        ) {
+          cleaned.pop();
+        }
+        cleaned.push(st);
+      }
+      if (cleaned.length === 0) {
         advanceToNext(true);
       } else {
-        setCurrentIndex(nextIdx);
+        setSteps([...steps.slice(0, currentIndex + 1), ...cleaned]);
+        setCurrentIndex(currentIndex + 1);
       }
     } else {
       advanceToNext(true);
@@ -716,9 +727,9 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-[#FAF7F0] text-[#242926]">
-      <div className="mx-auto flex h-full w-full max-w-md flex-col px-4 pt-3 pb-3">
+      <div className="mx-auto flex h-full w-full max-w-md flex-col px-3 pt-3 pb-3 overflow-x-clip">
         {/* 頂部進度與音訊／配樂控制列 */}
-        <header className="flex items-center justify-between gap-1.5">
+        <header className="flex items-center justify-between gap-1">
           <button
             type="button"
             onClick={() => {
@@ -726,14 +737,14 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
               setIsPaused(true);
               setShowExitConfirm(true);
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white border border-[#E2DAC8] text-[#242926] shrink-0"
+            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white border border-[#E2DAC8] text-[#242926] shrink-0"
             aria-label={t("player_exit_leave")}
           >
             <X className="w-5 h-5" />
           </button>
 
-          <div className="flex-1 text-center min-w-0">
-            <span className="inline-block rounded-full bg-[#E3EEE8] px-2.5 py-0.5 text-xs font-bold text-[#27493C]">
+          <div className="flex-1 text-center min-w-0 px-0.5">
+            <span className="inline-block max-w-full truncate rounded-full bg-[#E3EEE8] px-2 py-0.5 text-[11px] font-bold text-[#27493C]">
               {phaseBadge(currentStep.phase)}・{currentIndex + 1}/{steps.length}
             </span>
             <p className="text-[11px] font-medium text-[#555E58] truncate mt-0.5">
@@ -745,15 +756,15 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
             <button
               type="button"
               onClick={handleToggleMusic}
-              className={`flex h-10 px-2.5 items-center gap-1 rounded-2xl border text-xs font-bold ${
+              className={`flex h-10 min-w-[40px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 text-[10px] font-bold leading-none whitespace-nowrap ${
                 musicState.isPlaying
                   ? "bg-[#B85A3A] text-white border-transparent"
                   : "bg-white text-[#555E58] border-[#E2DAC8]"
               }`}
               title={hasMusicLink ? t("music_play") : t("music_open_app")}
             >
-              <Music className="w-4 h-4" />
-              {t("player_music_btn")}
+              <Music className="w-3.5 h-3.5 shrink-0" />
+              <span>{t("player_music_btn")}</span>
             </button>
             <button
               type="button"
@@ -763,7 +774,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                 setVoiceOn(next);
                 if (!next) coachVoice.stop();
               }}
-              className={`flex h-10 px-2.5 items-center gap-1 rounded-2xl border text-xs font-bold ${
+              className={`flex h-10 min-w-[40px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 text-[10px] font-bold leading-none whitespace-nowrap ${
                 voiceOn
                   ? "bg-[#3D6B59] text-white border-transparent"
                   : "bg-white text-[#555E58] border-[#E2DAC8]"
@@ -771,11 +782,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
               aria-label={t("player_voice_btn")}
             >
               {voiceOn ? (
-                <Volume2 className="w-4 h-4" />
+                <Volume2 className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <VolumeX className="w-4 h-4" />
+                <VolumeX className="w-3.5 h-3.5 shrink-0" />
               )}
-              {t("player_voice_btn")}
+              <span>{t("player_voice_btn")}</span>
             </button>
             <button
               type="button"
@@ -785,18 +796,18 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
               }}
               aria-pressed={soundOn}
               aria-label={t("player_sound_btn")}
-              className={`flex h-10 px-2.5 items-center gap-1 rounded-2xl border text-xs font-bold transition ${
+              className={`flex h-10 min-w-[40px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 text-[10px] font-bold leading-none whitespace-nowrap transition ${
                 soundOn
                   ? "bg-[#3D6B59] text-white border-transparent shadow-sm"
                   : "bg-white text-[#555E58] border-[#E2DAC8]"
               }`}
             >
               {soundOn ? (
-                <Bell className="w-4 h-4" />
+                <Bell className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <BellOff className="w-4 h-4" />
+                <BellOff className="w-3.5 h-3.5 shrink-0" />
               )}
-              {t("player_sound_btn")}
+              <span>{t("player_sound_btn")}</span>
             </button>
           </div>
         </header>
@@ -881,35 +892,38 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                 </div>
               )}
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={goToPrevious}
-                  disabled={currentIndex === 0}
-                  className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  {t("player_prev_step")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSecondsLeft((s) => s + 15);
-                    setTotalStepSeconds((t) => t + 15);
-                  }}
-                  className="btn-senior flex-1 rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-4 h-4" />
-                  {t("player_rest_add15")}
-                </button>
+              {/* 兩層式樂齡操作鈕：主操作滿版大按鈕 ＋ 次操作 2 欄均分 */}
+              <div className="space-y-2">
                 <button
                   type="button"
                   onClick={() => advanceToNext(false)}
-                  className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1"
+                  className="btn-senior w-full rounded-2xl bg-[#3D6B59] text-white font-extrabold text-base px-4 flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  {t("player_ready_next")}
-                  <ChevronRight className="w-4 h-4" />
+                  <span>{t("player_ready_next")}</span>
+                  <ChevronRight className="w-5 h-5 shrink-0" />
                 </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={goToPrevious}
+                    disabled={currentIndex === 0}
+                    className="min-h-[46px] rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <ChevronLeft className="w-4 h-4 shrink-0" />
+                    <span>{t("player_prev_step")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSecondsLeft((s) => s + 15);
+                      setTotalStepSeconds((t) => t + 15);
+                    }}
+                    className="min-h-[46px] rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span>{t("player_rest_add15")}</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -1006,15 +1020,15 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                   <div className="text-5xl font-black text-[#B85A3A] tabular-nums">
                     {prepCountdown}
                   </div>
-                  <div className="flex justify-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={goToPrevious}
                       disabled={currentIndex === 0}
-                      className="rounded-xl bg-white border border-[#E2DAC8] px-4 py-2 text-sm font-bold text-[#242926] flex items-center justify-center gap-0.5 disabled:opacity-40"
+                      className="min-h-[46px] rounded-2xl bg-white border border-[#E2DAC8] px-2.5 py-2 text-sm font-bold text-[#242926] flex items-center justify-center gap-1 disabled:opacity-40 whitespace-nowrap"
                     >
-                      <ChevronLeft className="w-4 h-4" />
-                      {t("player_prev_step")}
+                      <ChevronLeft className="w-4 h-4 shrink-0" />
+                      <span>{t("player_prev_step")}</span>
                     </button>
                     <button
                       type="button"
@@ -1022,7 +1036,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                         metronomeAudio.playStartGo(soundOn);
                         setPrepCountdown(0);
                       }}
-                      className="rounded-xl bg-[#B85A3A] px-5 py-2 text-sm font-bold text-white"
+                      className="min-h-[46px] rounded-2xl bg-[#B85A3A] px-2.5 py-2 text-sm font-bold text-white whitespace-nowrap"
                     >
                       {t("player_start_now")}
                     </button>
@@ -1100,39 +1114,44 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={goToPrevious}
-                      disabled={currentIndex === 0}
-                      className="btn-senior rounded-2xl bg-white border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      {t("player_prev_step")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsPaused((p) => !p)}
-                      className="btn-senior w-20 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1 shrink-0"
-                    >
-                      {isPaused ? (
-                        <>
-                          <Play className="w-4 h-4" /> {t("player_resume")}
-                        </>
-                      ) : (
-                        <>
-                          <Pause className="w-4 h-4" /> {t("player_pause")}
-                        </>
-                      )}
-                    </button>
+                  {/* 兩層式樂齡操作鈕：主操作滿版大按鈕 ＋ 次操作 2 欄均分 */}
+                  <div className="space-y-2">
                     <button
                       type="button"
                       onClick={() => advanceToNext(false)}
-                      className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-extrabold text-sm flex items-center justify-center gap-1 shadow-sm"
+                      className="btn-senior w-full rounded-2xl bg-[#3D6B59] text-white font-extrabold text-base px-4 flex items-center justify-center gap-1.5 shadow-sm"
                     >
-                      <Check className="w-4 h-4" />
-                      {t("player_set_done_btn")}
+                      <Check className="w-5 h-5 shrink-0" />
+                      <span>{t("player_set_done_btn")}</span>
                     </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={goToPrevious}
+                        disabled={currentIndex === 0}
+                        className="min-h-[46px] rounded-2xl bg-white border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        <ChevronLeft className="w-4 h-4 shrink-0" />
+                        <span>{t("player_prev_step")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsPaused((p) => !p)}
+                        className="min-h-[46px] rounded-2xl bg-white border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 whitespace-nowrap"
+                      >
+                        {isPaused ? (
+                          <>
+                            <Play className="w-4 h-4 shrink-0" />{" "}
+                            <span>{t("player_resume")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="w-4 h-4 shrink-0" />{" "}
+                            <span>{t("player_pause")}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -1189,40 +1208,44 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={goToPrevious}
-                        disabled={currentIndex === 0}
-                        className="btn-senior rounded-2xl bg-white border border-[#E2DAC8] px-3 font-bold text-sm flex items-center justify-center gap-0.5 disabled:opacity-40 shrink-0"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        {t("player_prev_step")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsPaused((p) => !p)}
-                        className="btn-senior flex-1 rounded-2xl bg-white border border-[#E2DAC8] font-bold text-sm flex items-center justify-center gap-1"
-                      >
-                        {isPaused ? (
-                          <>
-                            <Play className="w-4 h-4" />{" "}
-                            {t("player_resume_timer")}
-                          </>
-                        ) : (
-                          <>
-                            <Pause className="w-4 h-4" /> {t("player_pause")}
-                          </>
-                        )}
-                      </button>
+                    {/* 兩層式樂齡操作鈕：主操作滿版大按鈕 ＋ 次操作 2 欄均分 */}
+                    <div className="space-y-2">
                       <button
                         type="button"
                         onClick={() => advanceToNext(false)}
-                        className="btn-senior flex-1 rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1"
+                        className="btn-senior w-full rounded-2xl bg-[#3D6B59] text-white font-extrabold text-base px-4 flex items-center justify-center gap-1.5 shadow-sm"
                       >
-                        <SkipForward className="w-4 h-4" />
-                        {t("player_next_step")}
+                        <SkipForward className="w-5 h-5 shrink-0" />
+                        <span>{t("player_next_step")}</span>
                       </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={goToPrevious}
+                          disabled={currentIndex === 0}
+                          className="min-h-[46px] rounded-2xl bg-white border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 disabled:opacity-40 whitespace-nowrap"
+                        >
+                          <ChevronLeft className="w-4 h-4 shrink-0" />
+                          <span>{t("player_prev_step")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsPaused((p) => !p)}
+                          className="min-h-[46px] rounded-2xl bg-white border border-[#E2DAC8] px-2.5 font-bold text-sm flex items-center justify-center gap-1 whitespace-nowrap"
+                        >
+                          {isPaused ? (
+                            <>
+                              <Play className="w-4 h-4 shrink-0" />{" "}
+                              <span>{t("player_resume_timer")}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Pause className="w-4 h-4 shrink-0" />{" "}
+                              <span>{t("player_pause")}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )
@@ -1298,7 +1321,9 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({
               {t("player_joint_modal_title")}
             </h3>
             <p className="text-sm text-[#555E58]">
-              {t("player_joint_modal_desc")}
+              {currentStep.downgrade_to_id
+                ? t("player_joint_modal_desc")
+                : t("player_joint_modal_desc_basic")}
             </p>
             <div className="flex flex-wrap gap-2">
               {JOINT_AREA_OPTIONS.map((opt) => (

@@ -3,7 +3,10 @@ pub mod catalog;
 pub mod models;
 pub mod planner;
 
-pub use analytics::{compute_progress_stats, create_backup_json, validate_backup_json};
+pub use analytics::{
+    compute_progress_stats, create_backup_json, validate_backup_json,
+    validate_backup_json_with_today,
+};
 pub use catalog::{
     all_exercises, all_tiers_metadata, day_label_zh, expert_reserved_slots, find_exercise,
     standard_cooldown_steps, standard_warmup_steps, weekly_templates,
@@ -471,5 +474,24 @@ mod tests {
         let stats = compute_progress_stats(&[future_log], &[], "2026-12-25");
         assert_eq!(stats.this_week_sessions, 0);
         assert_eq!(stats.consecutive_active_weeks, 0);
+    }
+
+    #[test]
+    fn validate_backup_blocks_forged_future_exported_at_and_joint_dates() {
+        // 偽造 exported_at = 2100 搭配 2099 年運動紀錄，必須被拒絕
+        let forged_export = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2100-01-01T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[{"id":"f2099","date_iso":"2099-01-01","completed_at":"2099-01-01T00:00:00Z","tier":"basic","day_of_week":"thu","theme_zh":"t","quick_mode":false,"duration_sec":600,"rpe":"easy"}],"joint_feedback":[]}"#;
+        assert!(validate_backup_json_with_today(forged_export, Some("2026-12-28")).is_err());
+
+        // 關節回饋為未來日期（即使 exported_at 正常）也必須被拒絕
+        let future_joint = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-28T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[],"joint_feedback":[{"id":"j_future","date_iso":"2027-02-01","area":"knee","severity":1,"exercise_id":null,"note":""}]}"#;
+        assert!(validate_backup_json_with_today(future_joint, Some("2026-12-28")).is_err());
+
+        // 當日與 +2 天時區容錯內應合法通過
+        let valid_tz = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-29T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[{"id":"ok1","date_iso":"2026-12-30","completed_at":"2026-12-30T00:00:00Z","tier":"basic","day_of_week":"wed","theme_zh":"t","quick_mode":false,"duration_sec":600,"rpe":"easy"}],"joint_feedback":[{"id":"j_ok","date_iso":"2026-12-28","area":"knee","severity":1,"exercise_id":null,"note":""}]}"#;
+        assert!(validate_backup_json_with_today(valid_tz, Some("2026-12-28")).is_ok());
+
+        // 無 today_iso 參數時，關節回饋仍受 exported_at + 2 天約束
+        let bad_joint_vs_export = r#"{"schema_version":1,"app_name":"50plus-bodyweight-strength","exported_at":"2026-12-28T00:00:00Z","preferences":{"tier":"basic","onboarding_two_week_mode":true,"font_scale":"normal","voice_enabled":true,"voice_rate":1.0,"metronome_enabled":true},"workout_logs":[],"joint_feedback":[{"id":"j_bad","date_iso":"2027-01-10","area":"knee","severity":1,"exercise_id":null,"note":""}]}"#;
+        assert!(validate_backup_json(bad_joint_vs_export).is_err());
     }
 }

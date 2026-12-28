@@ -24,7 +24,7 @@
 
 ## 📱 快速體驗與下載
 
-- **Android 安裝檔（v1.0.1 正式簽章 `aarch64` / `arm64-v8a`）**：[release/50plus-strength-v1.0.1-arm64.apk](release/50plus-strength-v1.0.1-arm64.apk)（支援 16 KB 分頁對齊，含全套 36 張手冊原圖與 6 首內建運動音樂約 `30.8 MiB`，適用 Android 7.0+）
+- **Android 安裝檔（v1.0.2 正式簽章 `aarch64` / `arm64-v8a`）**：[release/50plus-strength-v1.0.2-arm64.apk](release/50plus-strength-v1.0.2-arm64.apk)（支援 16 KB 分頁對齊，含全套 36 張手冊原圖與 6 首內建運動音樂約 `30.8 MiB`，適用 Android 7.0+）
 - **完全離線運作**：不需註冊帳號、無雲端追蹤，所有運動紀錄、偏好設定與關節回饋皆保存於手機本機 IndexedDB，並支援一鍵匯出 `.json` 備份檔。
 
 ---

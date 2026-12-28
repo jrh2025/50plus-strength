@@ -226,6 +226,13 @@ export function App() {
     if (!dayPlan) return;
     const nextOverrides: Record<string, string> = { ...exerciseOverrides };
     for (const s of dayPlan.joint_suggestions) {
+      if (s.suggested_exercise_id === s.original_exercise_id) continue;
+      const currentItem = dayPlan.items.find(
+        (it) => it.original_exercise_id === s.original_exercise_id
+      );
+      if (currentItem && currentItem.exercise.id === s.suggested_exercise_id) {
+        continue;
+      }
       nextOverrides[s.original_exercise_id] = s.suggested_exercise_id;
     }
     setExerciseOverrides(nextOverrides);
@@ -376,8 +383,8 @@ export function App() {
 
   return (
     <I18nProvider lang={lang}>
-      <div className="min-h-screen bg-[#FAF7F0]">
-        <div className="mx-auto max-w-md px-3.5 pt-3.5">
+      <div className="min-h-screen bg-[#FAF7F0] overflow-x-clip">
+        <div className="mx-auto max-w-md px-3.5 pt-3.5 min-w-0">
           {activeTab === "today" && (
             <TodayView
               preferences={preferences}
@@ -456,12 +463,12 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col items-center justify-center rounded-2xl py-2 whitespace-nowrap transition ${
+                  className={`flex min-w-0 flex-col items-center justify-center rounded-2xl py-2 px-1 whitespace-nowrap transition ${
                     active ? `${activeColor} font-extrabold` : "text-[#6D7670] font-medium"
                   }`}
                 >
                   <Icon className="w-6 h-6 shrink-0" />
-                  <span className="mt-0.5 text-xs">{tab.label}</span>
+                  <span className="mt-0.5 text-xs truncate max-w-full">{tab.label}</span>
                 </button>
               );
             })}

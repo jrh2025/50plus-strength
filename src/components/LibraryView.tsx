@@ -216,7 +216,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               setModalVisualMode("animated");
               setActiveExercise(ex);
             }}
-            className="rounded-3xl bg-white p-3 border border-[#E2DAC8] shadow-sm text-left flex flex-col gap-2 hover:border-[#3D6B59] transition"
+            className="min-w-0 overflow-hidden rounded-3xl bg-white p-3 border border-[#E2DAC8] shadow-sm text-left flex flex-col gap-2 hover:border-[#3D6B59] transition"
           >
             {ex.image_path ? (
               <img
@@ -258,7 +258,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 setModalVisualMode("animated");
                 setActiveRoutine(r);
               }}
-              className="rounded-3xl bg-white p-3 border border-[#E2DAC8] shadow-sm text-left flex flex-col gap-2 hover:border-[#3D6B59] transition"
+              className="min-w-0 overflow-hidden rounded-3xl bg-white p-3 border border-[#E2DAC8] shadow-sm text-left flex flex-col gap-2 hover:border-[#3D6B59] transition"
             >
               <img
                 src={r.image_path}
@@ -638,8 +638,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {isZoomOpen && (activeLocalized || activeRoutineLocalized) && (
         <div className="fixed inset-0 z-[60] flex flex-col bg-black/85 p-3">
           <div className="mx-auto flex h-full w-full max-w-lg flex-col rounded-3xl bg-[#FAF7F0] p-3.5 border border-[#E2DAC8] shadow-2xl space-y-2.5 overflow-hidden">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-lg font-extrabold text-[#242926] truncate">
                   {activeLocalized
                     ? activeLocalized.name_zh

@@ -76,11 +76,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   useEffect(() => {
     refreshTtsStatus();
-    const timer = window.setTimeout(refreshTtsStatus, 1200);
+    const timer1 = window.setTimeout(refreshTtsStatus, 1200);
+    const timer2 = window.setTimeout(refreshTtsStatus, 3000);
     window.addEventListener("focus", refreshTtsStatus);
+    document.addEventListener("visibilitychange", refreshTtsStatus);
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
       window.removeEventListener("focus", refreshTtsStatus);
+      document.removeEventListener("visibilitychange", refreshTtsStatus);
     };
   }, [refreshTtsStatus]);
 
@@ -213,24 +217,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* 個人暱稱（用於問候、完成證明圖卡與完工語音祝賀） */}
-      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-2.5">
+      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-2.5 overflow-hidden">
         <h2 className="text-lg font-extrabold text-[#242926]">
           {t("set_nickname_title")}
         </h2>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 w-full">
           <input
             type="text"
             maxLength={20}
             value={preferences.user_nickname ?? ""}
             onChange={(e) => updatePref({ user_nickname: e.target.value })}
             placeholder={t("set_nickname_ph")}
-            className="flex-1 rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-4 py-2.5 text-base font-bold text-[#242926]"
+            className="min-w-0 w-full flex-1 rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-3.5 py-2.5 text-base font-bold text-[#242926]"
           />
           {(preferences.user_nickname ?? "").trim().length > 0 && (
             <button
               type="button"
               onClick={() => updatePref({ user_nickname: "" })}
-              className="rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-3.5 py-2 text-sm font-bold text-[#555E58] shrink-0"
+              className="rounded-2xl border border-[#E2DAC8] bg-[#FAF7F0] px-3 py-2.5 text-sm font-bold text-[#555E58] shrink-0 whitespace-nowrap"
             >
               {t("set_nickname_clear")}
             </button>
@@ -240,7 +244,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* 字體大小切換 */}
-      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-3">
+      <section className="rounded-3xl bg-white p-4 border border-[#E2DAC8] shadow-sm space-y-3 overflow-hidden">
         <h2 className="text-lg font-extrabold text-[#242926]">
           {t("set_font_title")}
         </h2>
@@ -254,7 +258,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               key={opt.value}
               type="button"
               onClick={() => updatePref({ font_scale: opt.value })}
-              className={`btn-senior rounded-2xl font-bold text-sm border ${
+              className={`min-h-[48px] rounded-2xl px-1.5 py-2 leading-tight text-center font-bold text-xs border ${
                 preferences.font_scale === opt.value
                   ? "bg-[#3D6B59] text-white border-transparent"
                   : "bg-[#FAF7F0] text-[#242926] border-[#E2DAC8]"
@@ -343,7 +347,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={r.rate}
                 type="button"
                 onClick={() => updatePref({ voice_rate: r.rate })}
-                className={`py-2.5 rounded-xl text-sm font-bold border ${
+                className={`px-2 py-2.5 rounded-xl text-sm font-bold border leading-snug text-center ${
                   Math.abs(preferences.voice_rate - r.rate) < 0.05
                     ? "bg-[#3D6B59] text-white border-transparent"
                     : "bg-[#FAF7F0] text-[#242926] border-[#E2DAC8]"
@@ -369,18 +373,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               );
               window.setTimeout(refreshTtsStatus, 600);
             }}
-            className="btn-senior rounded-2xl bg-[#E3EEE8] text-[#27493C] font-bold text-sm flex items-center justify-center gap-1.5"
+            className="btn-senior rounded-2xl bg-[#E3EEE8] text-[#27493C] font-bold text-sm px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5"
           >
-            <Volume2 className="w-5 h-5" />
-            {t("set_test_voice")}
+            <Volume2 className="w-5 h-5 shrink-0" />
+            <span>{t("set_test_voice")}</span>
           </button>
           <button
             type="button"
             onClick={() => metronomeAudio.playTestSequence(true)}
-            className="btn-senior rounded-2xl bg-[#F7E5DE] text-[#943E22] font-bold text-sm flex items-center justify-center gap-1.5"
+            className="btn-senior rounded-2xl bg-[#F7E5DE] text-[#943E22] font-bold text-sm px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5"
           >
-            <Music className="w-4 h-4" />
-            {t("set_test_beat")}
+            <Music className="w-4 h-4 shrink-0" />
+            <span>{t("set_test_beat")}</span>
           </button>
         </div>
 
@@ -406,20 +410,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  installAndroidTtsData();
+                  const ok = installAndroidTtsData();
+                  if (!ok) {
+                    setStatusMsg(t("set_tts_open_failed"));
+                  }
                   window.setTimeout(refreshTtsStatus, 1500);
                 }}
-                className="rounded-xl bg-[#B85A3A] text-white font-bold text-xs py-2.5 px-2"
+                className="rounded-xl bg-[#B85A3A] text-white font-bold text-xs py-2.5 px-2 leading-snug text-center"
               >
                 {t("set_tts_install_btn")}
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  openAndroidTtsSettings();
+                  const ok = openAndroidTtsSettings();
+                  if (!ok) {
+                    setStatusMsg(t("set_tts_open_failed"));
+                  }
                   window.setTimeout(refreshTtsStatus, 1500);
                 }}
-                className="rounded-xl bg-white border border-[#E8B888] text-[#7C3419] font-bold text-xs py-2.5 px-2"
+                className="rounded-xl bg-white border border-[#E8B888] text-[#7C3419] font-bold text-xs py-2.5 px-2 leading-snug text-center"
               >
                 {t("set_tts_settings_btn")}
               </button>
@@ -461,10 +471,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onPickLinkedTrack}
-            className="btn-senior rounded-2xl bg-[#B85A3A] text-white font-bold text-xs px-3 flex items-center justify-center gap-1.5"
+            className="btn-senior rounded-2xl bg-[#B85A3A] text-white font-bold text-xs px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5"
           >
             <FolderOpen className="w-4 h-4 shrink-0" />
-            {t("set_pick_music")}
+            <span>{t("set_pick_music")}</span>
           </button>
           <button
             type="button"
@@ -473,10 +483,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 preferences.favorite_songs[0] || BUILTIN_MUSIC_TRACKS[0].title
               )
             }
-            className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] text-[#242926] font-bold text-xs px-3 flex items-center justify-center gap-1.5"
+            className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] text-[#242926] font-bold text-xs px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5"
           >
             <ExternalLink className="w-4 h-4 shrink-0" />
-            {t("set_open_music_app")}
+            <span>{t("set_open_music_app")}</span>
           </button>
         </div>
 
@@ -622,13 +632,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {preferences.favorite_songs.map((song) => (
             <span
               key={song}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF7F0] border border-[#E2DAC8] px-3.5 py-1.5 text-sm font-bold"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#FAF7F0] border border-[#E2DAC8] px-3.5 py-1.5 text-sm font-bold"
             >
-              ♫ {song}
+              <span className="min-w-0 truncate">♫ {song}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveSong(song)}
-                className="text-[#9CA3AF] hover:text-[#B85A3A]"
+                className="shrink-0 text-[#9CA3AF] hover:text-[#B85A3A]"
                 aria-label={`Remove ${song}`}
               >
                 <Trash2 className="w-4 h-4" />
@@ -666,18 +676,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             type="button"
             onClick={handleExportBackup}
             disabled={exporting}
-            className="btn-senior rounded-2xl bg-[#3D6B59] text-white font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
+            className="btn-senior rounded-2xl bg-[#3D6B59] text-white font-bold text-sm px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5 disabled:opacity-60"
           >
-            <Download className="w-4 h-4" />
-            {t("set_export_btn")}
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{t("set_export_btn")}</span>
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] text-[#242926] font-bold text-sm flex items-center justify-center gap-1.5"
+            className="btn-senior rounded-2xl bg-[#FAF7F0] border border-[#E2DAC8] text-[#242926] font-bold text-sm px-2 py-2 leading-snug text-center flex items-center justify-center gap-1.5"
           >
-            <Upload className="w-4 h-4" />
-            {t("set_import_btn")}
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>{t("set_import_btn")}</span>
           </button>
         </div>
         <input

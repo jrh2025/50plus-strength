@@ -134,6 +134,7 @@ const ZH_TW: TranslationDict = {
   player_tips_ok: "我知道了，繼續運動",
   player_joint_modal_title: "哪個部位覺得微痠或刺痛呢？",
   player_joint_modal_desc: "手冊提醒：若關節出現刺痛感，請立刻縮小動作幅度或改做保護版，切勿硬撐。",
+  player_joint_modal_desc_basic: "手冊提醒：此動作已為溫和入門版；若關節出現刺痛感，請先縮小動作幅度、直接略過此動作，或休息觀察，切勿硬撐。",
   player_joint_downgrade: "改做保護版並記錄此狀況",
   player_joint_skip: "先略過這個動作（直接跳下一個）",
   player_joint_continue: "我縮小幅度試試，繼續訓練",
@@ -288,7 +289,7 @@ const ZH_TW: TranslationDict = {
   set_privacy_summary:
     "本應用程式採完全離線設計，您的運動紀錄、關節回饋與偏好設定皆僅儲存於本機裝置，絕不蒐集、追蹤或上傳個人資料至外部伺服器。",
   set_privacy_link: "查看完整隱私權政策",
-  set_version_label: "版本 v1.0.1",
+  set_version_label: "版本 v1.0.2",
 
   // v1.0.1 暱稱、Android 語音提示與上一步
   set_nickname_title: "個人暱稱（選填）",
@@ -300,6 +301,7 @@ const ZH_TW: TranslationDict = {
   set_tts_install_btn: "下載語音資料",
   set_tts_settings_btn: "開啟手機語音設定",
   set_tts_engine_label: "目前語音引擎：{engine}",
+  set_tts_open_failed: "無法自動開啟系統語音設定，請手動至手機「設定 → 無障礙／語言與輸入 → 文字轉語音」調整。",
   today_greet_morning: "早安，{name}！今天也輕鬆動一動 ☀️",
   today_greet_afternoon: "午安，{name}！準備好活動筋骨了嗎？",
   today_greet_evening: "晚安，{name}！來一段舒緩又踏實的練習吧",
@@ -463,6 +465,7 @@ const EN: TranslationDict = {
   player_tips_ok: "Got It, Resume",
   player_joint_modal_title: "Which joint feels sore or tight?",
   player_joint_modal_desc: "Handbook tip: If you feel sharp joint pain, reduce range of motion or switch to a gentler version.",
+  player_joint_modal_desc_basic: "Handbook tip: This is already the gentlest version. If you feel sharp joint pain, reduce range of motion, skip this move, or rest.",
   player_joint_downgrade: "Switch to Gentler Version & Log",
   player_joint_skip: "Skip This Exercise",
   player_joint_continue: "Reduce Range & Continue",
@@ -612,7 +615,7 @@ const EN: TranslationDict = {
   set_privacy_summary:
     "This app works completely offline. All workout logs, joint feedback, and preferences stay strictly on your device—no personal data is collected, tracked, or uploaded.",
   set_privacy_link: "View Full Privacy Policy",
-  set_version_label: "Version v1.0.1",
+  set_version_label: "Version v1.0.2",
 
   set_nickname_title: "Your Nickname (Optional)",
   set_nickname_ph: "e.g. Alex, Grace, Sam",
@@ -623,6 +626,7 @@ const EN: TranslationDict = {
   set_tts_install_btn: "Download Voice Data",
   set_tts_settings_btn: "Open TTS Settings",
   set_tts_engine_label: "Current voice engine: {engine}",
+  set_tts_open_failed: "Unable to open system TTS settings automatically. Please open Settings → Text-to-Speech manually.",
   today_greet_morning: "Good morning, {name}! Ready for a gentle move? ☀️",
   today_greet_afternoon: "Good afternoon, {name}! Time to feel strong today.",
   today_greet_evening: "Good evening, {name}! Enjoy a calm, steady session.",
@@ -784,6 +788,7 @@ const JA: TranslationDict = {
   player_tips_ok: "わかりました・続ける",
   player_joint_modal_title: "どの部位に違和感がありますか？",
   player_joint_modal_desc: "鋭い痛みがある場合は無理をせず、動きを小さくするかやさしい種目に切り替えましょう。",
+  player_joint_modal_desc_basic: "この種目は最もやさしい基本バージョンです。鋭い痛みがある場合は動きを小さくするか、スキップして休みましょう。",
   player_joint_downgrade: "やさしい種目に切り替えて記録",
   player_joint_skip: "この種目をスキップ",
   player_joint_continue: "動きを小さくして続ける",
@@ -933,7 +938,7 @@ const JA: TranslationDict = {
   set_privacy_summary:
     "本アプリは完全オフライン設計です。運動記録・関節メモ・設定はすべて端末内のみに保存され、外部サーバーへ送信・収集されることはありません。",
   set_privacy_link: "プライバシーポリシーを見る",
-  set_version_label: "バージョン v1.0.1",
+  set_version_label: "バージョン v1.0.2",
 
   set_nickname_title: "ニックネーム（任意）",
   set_nickname_ph: "例：たろう、花子",
@@ -944,6 +949,7 @@ const JA: TranslationDict = {
   set_tts_install_btn: "音声データをダウンロード",
   set_tts_settings_btn: "音声設定を開く",
   set_tts_engine_label: "現在の音声エンジン：{engine}",
+  set_tts_open_failed: "音声設定を自動で開けませんでした。端末の「設定 → テキスト読み上げ」を手動で開いてください。",
   today_greet_morning: "おはようございます、{name}さん！今日も軽やかに ☀️",
   today_greet_afternoon: "こんにちは、{name}さん！無理なく体を動かしましょう",
   today_greet_evening: "こんばんは、{name}さん！ゆっくり丁寧に続けましょう",
@@ -1105,6 +1111,7 @@ const ZH_CN: TranslationDict = {
   player_tips_ok: "我知道了，继续运动",
   player_joint_modal_title: "哪个部位觉得微酸或刺痛呢？",
   player_joint_modal_desc: "手册提醒：若关节出现刺痛感，请立刻缩小动作幅度或改做保护版，切勿硬撑。",
+  player_joint_modal_desc_basic: "手册提醒：此动作已为温和入门版；若关节出现刺痛感，请先缩小动作幅度、直接跳过此动作，或休息观察，切勿硬撑。",
   player_joint_downgrade: "改做保护版并记录此状况",
   player_joint_skip: "先跳过这个动作（直接跳下一个）",
   player_joint_continue: "我缩小幅度试试，继续训练",
@@ -1254,7 +1261,7 @@ const ZH_CN: TranslationDict = {
   set_privacy_summary:
     "本应用采用完全离线设计，您的运动记录、关节反馈与偏好设置均仅保存在本地设备，绝不收集、追踪或上传个人数据至外部服务器。",
   set_privacy_link: "查看完整隐私权政策",
-  set_version_label: "版本 v1.0.1",
+  set_version_label: "版本 v1.0.2",
 
   set_nickname_title: "个人昵称（选填）",
   set_nickname_ph: "例如：阿华、王大哥、美玲",
@@ -1265,6 +1272,7 @@ const ZH_CN: TranslationDict = {
   set_tts_install_btn: "下载语音数据",
   set_tts_settings_btn: "打开手机语音设置",
   set_tts_engine_label: "当前语音引擎：{engine}",
+  set_tts_open_failed: "无法自动打开系统语音设置，请手动至手机「设置 → 无障碍／语言与输入 → 文字转语音」调整。",
   today_greet_morning: "早安，{name}！今天也轻松动一动 ☀️",
   today_greet_afternoon: "午安，{name}！准备好活动筋骨了吗？",
   today_greet_evening: "晚安，{name}！来一段舒缓又踏实的练习吧",

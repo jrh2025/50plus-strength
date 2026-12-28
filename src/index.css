@@ -19,6 +19,7 @@ html {
   background-color: var(--bg-warm);
   color: var(--ink-primary);
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
 
 html[data-font-scale="normal"] {
@@ -38,6 +39,14 @@ body {
   background-color: var(--bg-warm);
   color: var(--ink-primary);
   overscroll-behavior-y: contain;
+  overflow-x: clip;
+}
+
+/* 防止輸入框與選單預設最小寬度撐爆窄螢幕卡片 */
+input,
+select,
+textarea {
+  max-width: 100%;
 }
 
 /* 動態呼吸圓環動畫 */

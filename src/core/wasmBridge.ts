@@ -6,10 +6,11 @@ import init, {
   get_all_exercises_json,
   get_tiers_metadata_json,
   get_weekly_overview_json,
-  validate_backup_json,
+  validate_backup_json_with_today,
 } from "../wasm-pkg/workout_wasm";
-import type {
-  BackupEnvelope,
+import {
+  formatLocalDateIso,
+  type BackupEnvelope,
   BuildDayPlanRequest,
   DayPlan,
   DayScheduleTemplate,
@@ -87,8 +88,11 @@ export async function serializeBackupWithCore(
 }
 
 export async function validateBackupWithCore(
-  rawJson: string
+  rawJson: string,
+  todayIso?: string
 ): Promise<BackupEnvelope> {
   await ensureWasmReady();
-  return JSON.parse(validate_backup_json(rawJson)) as BackupEnvelope;
+  return JSON.parse(
+    validate_backup_json_with_today(rawJson, todayIso ?? formatLocalDateIso())
+  ) as BackupEnvelope;
 }

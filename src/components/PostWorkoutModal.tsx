@@ -217,7 +217,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                     key={opt.value}
                     type="button"
                     onClick={() => setRpe(opt.value)}
-                    className={`rounded-2xl p-3 border text-center font-bold transition ${
+                    className={`min-w-0 rounded-2xl px-1.5 py-3 border text-center font-bold leading-snug transition ${
                       rpe === opt.value
                         ? "bg-[#3D6B59] text-white border-transparent shadow-sm"
                         : "bg-white text-[#242926] border-[#E2DAC8]"
@@ -292,7 +292,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                 value={songTitle}
                 onChange={(e) => setSongTitle(e.target.value)}
                 placeholder={t("post_song_ph")}
-                className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-3 text-base"
+                className="min-w-0 w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-3 text-base"
               />
               {quickPickSongs.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -325,7 +325,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 placeholder={t("post_nickname_ph")}
-                className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base font-bold text-[#242926]"
+                className="min-w-0 w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base font-bold text-[#242926]"
               />
             </div>
 
@@ -339,7 +339,7 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t("post_notes_ph")}
-                className="w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base"
+                className="min-w-0 w-full rounded-2xl border border-[#E2DAC8] bg-white px-4 py-2.5 text-base"
               />
             </div>
 
@@ -390,11 +390,11 @@ export const PostWorkoutModal: React.FC<PostWorkoutModalProps> = ({
             <button
               type="button"
               onClick={handleShareCard}
-              className="btn-senior w-full rounded-2xl bg-[#B85A3A] text-white font-extrabold text-lg flex items-center justify-center gap-2 shadow-md"
+              className="btn-senior w-full rounded-2xl bg-[#B85A3A] text-white font-extrabold text-lg px-3 py-2.5 leading-snug text-center flex items-center justify-center gap-2 shadow-md"
             >
-              <Share2 className="w-5 h-5" />
-              <Download className="w-5 h-5" />
-              {t("post_share_btn")}
+              <Share2 className="w-5 h-5 shrink-0" />
+              <Download className="w-5 h-5 shrink-0" />
+              <span>{t("post_share_btn")}</span>
             </button>
 
             <button

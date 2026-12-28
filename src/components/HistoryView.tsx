@@ -115,26 +115,26 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           {t("hist_subtitle")}
         </p>
 
-        <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-          <div className="rounded-2xl bg-[#E3EEE8] p-3">
-            <p className="text-xs font-bold text-[#27493C]">{t("hist_this_week")}</p>
-            <p className="text-2xl font-black text-[#3D6B59] mt-0.5">
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="min-w-0 rounded-2xl bg-[#E3EEE8] px-1.5 py-3">
+            <p className="text-xs font-bold text-[#27493C] truncate">{t("hist_this_week")}</p>
+            <p className="text-2xl font-black text-[#3D6B59] mt-0.5 tabular-nums">
               {stats?.this_week_sessions ?? 0}
               {t("hist_unit_times") && (
                 <span className="text-xs font-bold ml-0.5">{t("hist_unit_times")}</span>
               )}
             </p>
           </div>
-          <div className="rounded-2xl bg-[#F7E5DE] p-3">
-            <p className="text-xs font-bold text-[#943E22]">{t("hist_streak")}</p>
-            <p className="text-2xl font-black text-[#B85A3A] mt-0.5">
+          <div className="min-w-0 rounded-2xl bg-[#F7E5DE] px-1.5 py-3">
+            <p className="text-xs font-bold text-[#943E22] truncate">{t("hist_streak")}</p>
+            <p className="text-2xl font-black text-[#B85A3A] mt-0.5 tabular-nums">
               {stats?.consecutive_active_weeks ?? 0}
               <span className="text-xs font-bold ml-0.5">{t("hist_unit_weeks")}</span>
             </p>
           </div>
-          <div className="rounded-2xl bg-[#FAF7F0] p-3 border border-[#E2DAC8]">
-            <p className="text-xs font-bold text-[#555E58]">{t("hist_total_min")}</p>
-            <p className="text-2xl font-black text-[#242926] mt-0.5">
+          <div className="min-w-0 rounded-2xl bg-[#FAF7F0] px-1.5 py-3 border border-[#E2DAC8]">
+            <p className="text-xs font-bold text-[#555E58] truncate">{t("hist_total_min")}</p>
+            <p className="text-2xl font-black text-[#242926] mt-0.5 tabular-nums">
               {stats?.total_minutes ?? 0}
               <span className="text-xs font-bold ml-0.5">{t("hist_unit_mins")}</span>
             </p>
@@ -337,7 +337,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     type="button"
                     onClick={() => setPendingDeleteLog(log)}
                     className="rounded-xl bg-white border border-[#E2DAC8] py-2 px-3 text-sm font-bold text-[#9CA3AF] hover:text-[#B85A3A]"
-                    aria-label="Delete"
+                    aria-label={t("hist_delete_ok")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -365,10 +365,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 key={song.title}
                 className="flex items-center justify-between rounded-2xl bg-[#FAF7F0] px-3.5 py-2.5 border border-[#EFE9DA]"
               >
-                <span className="font-bold text-base text-[#242926]">
+                <span className="min-w-0 flex-1 truncate font-bold text-base text-[#242926]">
                   {idx + 1}. ♫ {song.title}
                 </span>
-                <span className="rounded-full bg-[#F7E5DE] px-3 py-0.5 text-xs font-bold text-[#B85A3A]">
+                <span className="ml-2 shrink-0 whitespace-nowrap rounded-full bg-[#F7E5DE] px-3 py-0.5 text-xs font-bold text-[#B85A3A]">
                   {t("hist_song_count", { n: song.count })}
                 </span>
               </li>

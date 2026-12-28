@@ -151,8 +151,16 @@ pub fn create_backup_json(mut envelope: BackupEnvelope) -> Result<String, String
     serde_json::to_string_pretty(&envelope).map_err(|e| format!("序列化備份失敗：{}", e))
 }
 
-/// 驗證並解析匯入的備份 JSON（含欄位白名單、日期合法性、數值範圍、重複 ID 與 URI scheme 檢核）
+/// 驗證並解析匯入的備份 JSON（未傳入裝置當日日期時，以 exported_at 為輔助上限）
 pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
+    validate_backup_json_with_today(raw, None)
+}
+
+/// 驗證並解析匯入的備份 JSON（傳入裝置當日日期 today_iso 以阻擋偽造未來 exported_at 繞過檢查）
+pub fn validate_backup_json_with_today(
+    raw: &str,
+    today_iso: Option<&str>,
+) -> Result<BackupEnvelope, String> {
     const MAX_BACKUP_BYTES: usize = 10 * 1024 * 1024;
     const MAX_RECORDS: usize = 10_000;
     const MAX_DURATION_SEC: u32 = 86_400;
@@ -208,11 +216,21 @@ pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
         }
     }
 
-    // 若 exported_at 前 10 碼為合法日期，用於限制未來異常紀錄日期（允許時區彈性 +2 天）
+    // 若有提供裝置當日 today_iso，嚴格限制 exported_at 與所有紀錄日期皆不得超過 today_iso + 2 天
     let export_days = envelope
         .exported_at
         .get(0..10)
         .and_then(parse_iso_date_to_days);
+    let today_days = today_iso.and_then(parse_iso_date_to_days);
+
+    if let Some(td) = today_days {
+        let exp_d = export_days.ok_or_else(|| {
+            format!("備份匯出日期格式無效：{}", envelope.exported_at)
+        })?;
+        if exp_d > td + 2 {
+            return Err(format!("備份匯出日期為異常未來日期：{}", envelope.exported_at));
+        }
+    }
 
     // 驗證運動紀錄筆數、重複 ID、日期與時長
     if envelope.workout_logs.len() > MAX_RECORDS {
@@ -229,6 +247,11 @@ pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
         }
         let log_days = parse_iso_date_to_days(&log.date_iso)
             .ok_or_else(|| format!("運動紀錄日期格式無效：{}", log.date_iso))?;
+        if let Some(td) = today_days {
+            if log_days > td + 2 {
+                return Err(format!("運動紀錄包含異常未來日期：{}", log.date_iso));
+            }
+        }
         if let Some(exp_d) = export_days {
             if log_days > exp_d + 2 {
                 return Err(format!("運動紀錄包含異常未來日期：{}", log.date_iso));
@@ -255,8 +278,17 @@ pub fn validate_backup_json(raw: &str) -> Result<BackupEnvelope, String> {
         if !seen_jf_ids.insert(id.to_string()) {
             return Err(format!("備份檔包含重複的關節紀錄 ID：{}", id));
         }
-        if parse_iso_date_to_days(&jf.date_iso).is_none() {
-            return Err(format!("關節紀錄日期格式無效：{}", jf.date_iso));
+        let jf_days = parse_iso_date_to_days(&jf.date_iso)
+            .ok_or_else(|| format!("關節紀錄日期格式無效：{}", jf.date_iso))?;
+        if let Some(td) = today_days {
+            if jf_days > td + 2 {
+                return Err(format!("關節紀錄包含異常未來日期：{}", jf.date_iso));
+            }
+        }
+        if let Some(exp_d) = export_days {
+            if jf_days > exp_d + 2 {
+                return Err(format!("關節紀錄包含異常未來日期：{}", jf.date_iso));
+            }
         }
         if !(1..=3).contains(&jf.severity) {
             return Err(format!("關節紀錄嚴重度數值無效：{}", jf.severity));

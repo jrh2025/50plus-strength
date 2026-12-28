@@ -25,6 +25,17 @@ class MusicPlayerService {
   };
   private listeners = new Set<Listener>();
 
+  constructor() {
+    if (typeof window !== "undefined") {
+      window.__onAndroidMusicError = () => {
+        if (this.state.isPlaying) {
+          this.state = { ...this.state, isPlaying: false };
+          this.emit();
+        }
+      };
+    }
+  }
+
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     listener({ ...this.state });

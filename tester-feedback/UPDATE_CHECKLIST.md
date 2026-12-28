@@ -8,25 +8,27 @@
 
 ## 一、正式版上架前：真機實測確認清單（不一定要改碼，發現問題再排入更新）
 
-- [ ] **Android 9 實機驗證 `v1.0.1` 語音與舊 WebView CSP**：切換繁中／簡中／日語／英語至「設定 → 試聽語音」，確認有聲或正確顯示缺語音包提醒卡片與引擎名稱；確認「僅有網路語音」時是否靜音／是否顯示缺包提醒，並確認舊 WebView 下啟用 CSP（`wasm-unsafe-eval`）是否可正常載入 WASM。
-- [ ] **測試語音引導按鈕與切換預設引擎行為**：在缺語音包的 Android 裝置點擊「下載語音資料」與「開啟手機語音設定」，確認能正常跳轉且返回後自動刷新狀態；觀察在系統設定更換預設 TTS 引擎後返回 App 是否生效（供 `v1.0.2` 修復對照）。
+- [x] **Android 9 實機驗證 `v1.0.1` 語音與舊 WebView CSP**：親友 Android 9 真機回報正常。（完成時間：2026-12-28 11:19）
+- [ ] **測試語音引導按鈕與切換預設引擎行為**：`v1.0.2` 已補 `onResume` 引擎重建與跳轉失敗提示，待 `v1.0.2` 發布後於實機確認。
 - [ ] **螢幕常亮與中斷行為**：跟練中確認螢幕不會自動休眠；測試來電或切換到其他 App 再返回後的表現。
 - [ ] **原生分享與相簿儲存**：確認完成證明圖卡（含暱稱與正確累計第 1 次）可順利儲存至相簿與分享至 LINE。
-- [ ] **SAF 備份匯出與匯入確認視窗**：實測匯出 JSON、挑選損壞檔（確認拒絕）與挑選正常檔（確認跳出預覽確認視窗）；並留意無 DocumentsUI 精簡系統的分享 fallback（已知 `v1.0.1` 寫入 `cacheDir/exports` 與 `file_paths.xml` 不一致，已排 `v1.0.2` 必修）。
+- [ ] **SAF 備份匯出與匯入確認視窗**：實測匯出 JSON、挑選損壞檔（確認拒絕）與挑選正常檔（確認跳出預覽確認視窗）；`v1.0.2` 已修復 `cacheDir/backups` 分享 fallback 路徑。
 - [ ] **確認測試名單信箱拼字**：確認親友名單中「簡梅卿」的信箱拼字是否正確，必要時於 Play Console 修正。
 - [ ] **追蹤 Google Play `v1.0.1` 審查通過與 14 天期滿**：確認 `1000001 (1.0.1)` 由「審查中」轉為發布生效，並持續追蹤滿 14 天後申請正式版權限。
 
 ---
 
-## 二、準備更新項目（預計 `v1.0.2` / `versionCode = 1000002` — 高優先，待 `v1.0.1` 審查通過與真機回報後一併修復）
+## 二、已完成更新項目（`v1.0.2` / `versionCode = 1000002`）
 
-> 來源：`v1.0.1` 第二輪複測報告（2026-12-25）。因 Google Play 已有 `1000001 (1.0.1)` 送審中，後續發版須遞增為 `versionCode = 1000002`（`v1.0.2`）。
+> 來源：`v1.0.1` 第二輪複測報告（2026-12-25）＋ 測試者小螢幕版面溢出回報（2026-12-28）。已完成本機驗證與正式簽章打包，待使用者確認後推送 GitHub 並上傳 Google Play 封閉測試。
 
-- [ ] **【新 Regression 必修】修正備份匯出分享 fallback 路徑不一致**：`MainActivity.kt`（L913）無 DocumentsUI 分享路徑寫入 `cacheDir/exports`，但 `file_paths.xml` 僅開放 `shared_cards/`、`backups/`；改為 `backups/` 並真機實測。
-- [ ] **TTS 網路語音排除端到端 ＋ 移除 `zh-HK` 粵語誤判 ＋ `onResume` 引擎重建**：`engine.voices` 非空且找不到離線語音時，不再由 `isLanguageAvailable` / `setLanguage` 誤判為已支援；自 `zh-TW` 候選與比對移除 `zh-HK`/`HK`/`MO`；`onResume` 偵測預設引擎變更時重建 TTS 並重置 `triedGoogleFallback`；補 `installTtsData`/`openTtsSettings` 失敗回報與初始化失敗刷新時機。
-- [ ] **備份匯入改以裝置當日 `today_iso` 驗證未來日期**：修正偽造 `exported_at`（如 2100 年）繞過未來日期檢查，並將 `exported_at` 與 `joint_feedback[*].date_iso` 一併納入上限檢查（`<= today_iso + 2 天`）。
-- [ ] **關節「略過此動作」改跳過同動作剩餘全部組數**：修正 `WorkoutPlayer.tsx`（L668-680）略過時停在 `rest` 導致休息後同一動作下一組重現；基礎版關節面板文案移除易誤導的「改做保護版」字樣。
-- [ ] **關節保護卡過濾與 `MediaPlayer` 錯誤回呼**：`TodayView.tsx` 修正已降階動作之 `replaceableCount` 與混合套用避免寫入同 ID override；`MainActivity.kt` `MediaPlayer` 播放／授權失敗時回呼前端更新 UI 狀態。
+- [x] **【小螢幕與特大字體排版重構】根治個人暱稱欄位溢出並全面優化按鈕排版**：全域加 `overflow-x-clip` 與 `input/select/textarea { max-width: 100%; }`；`SettingsView.tsx` 暱稱輸入框補 `min-w-0 w-full flex-1` 與「清除」按鈕 `whitespace-nowrap shrink-0`、`字體大小` 格線調為 `text-xs px-1.5` 避免單字換行；`WorkoutPlayer.tsx` 將 3 鍵操作區重構為「主操作滿版大按鈕（`我做完這組了`、`準備好了`、`下一步`）＋ 次操作 2 欄均分」，頂部音訊按鈕改為緊湊直向圖示+文字排列（實測 `360×800` 特大字體 9 項檢查皆零水平溢出）。（完成時間：2026-12-28 11:41）
+- [x] **【新 Regression 必修】修正備份匯出分享 fallback 路徑不一致**：`MainActivity.kt`（L982）無 DocumentsUI 分享路徑已由 `cacheDir/exports` 改為 `cacheDir/backups`，對齊 `file_paths.xml`（APK 內 `res/8K.xml` 驗證僅含 `shared_cards/`、`backups/`）。（完成時間：2026-12-28 11:41）
+- [x] **TTS 網路語音排除端到端 ＋ 移除 `zh-HK` 粵語誤判 ＋ `onResume` 引擎重建**：`engine.voices` 非空且無離線語音時不再退回 `isLanguageAvailable` / `setLanguage` 誤判；自 `zh-TW` 候選與比對排除 `HK`/`MO`/`yue`；`onResume` 偵測 `tts_default_synth` 變更即重建 TTS 並重置 `triedGoogleFallback`；`installTtsData`/`openTtsSettings` 改先以 `resolveActivity` 檢查並誠實回傳布林，失敗時顯示四語引導提示（`set_tts_open_failed`），並補 `visibilitychange` 與 1.2s／3s 狀態刷新。（完成時間：2026-12-28 11:41）
+- [x] **備份匯入改以裝置當日 `today_iso` 驗證未來日期**：新增 `validate_backup_json_with_today`（Rust 核心與 WASM 橋接），同步限制 `exported_at`、`workout_logs[*].date_iso` 與 `joint_feedback[*].date_iso` 不得超過 `today_iso + 2 天`（實測偽造 2100/2099 備份成功拒絕）。（完成時間：2026-12-28 11:41）
+- [x] **關節「略過此動作」改跳過同動作剩餘全部組數**：修正 `WorkoutPlayer.tsx` 濾掉後續同 `exercise_id` 所有步驟（含 `side_switch`）並清理開頭／連續／緩和前殘留休息步；基礎版關節面板改用 `player_joint_modal_desc_basic` 移除誤導的「改做保護版」字樣（實測略過「椅子坐站」後步驟 25 → 22，後續 19 步均未重現）。（完成時間：2026-12-28 11:41）
+- [x] **關節保護卡過濾與 `MediaPlayer` 錯誤回呼**：`TodayView.tsx` 與 `App.tsx` 過濾已降階／同 ID 項目避免寫入無效 override；`MainActivity.kt` `playLocalMusic` 錯誤與不合法 URI 一律回呼 `__onAndroidMusicError`，同步更新 `nativeBridge.ts` 與 `musicPlayer.ts` 重置播放狀態。（完成時間：2026-12-28 11:41）
+- [x] **刪除按鈕 `aria-label` 四語化與版本號升至 `v1.0.2`**：`HistoryView.tsx` 刪除按鈕改用 `t("hist_delete_ok")`；更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`ui.ts`（301 keys 四語完全對齊）、`README.md`，並完成簽章 AAB／APK 打包與 16 KB 對齊驗證。（完成時間：2026-12-28 11:41）
 
 ---
 
@@ -50,7 +52,7 @@
 - [ ] **上傳原生 `.so` 偵錯符號檔**：隨下次 AAB 更新一併附上 symbols，消除 Play Console 的 1 則非阻擋警告。
 - [ ] **清理文件性過期註解**：更新 `crates/workout-wasm/src/lib.rs` 與 `catalog.rs` 內少數仍寫著「20 項動作」的註解。
 - [ ] **CSP 次要指令與原生橋接防護**：補 `base-uri 'self'`、`form-action 'self'`（及 PWA 版 CSP）、`playTone` `freqHz` clamp 與橋接字串長度上限。
-- [ ] **統計與邊界細節清理**：`analytics.rs` 14 天窗口計算、`today_iso` 無效與未來紀錄計入總次數／總分鐘、`exercise_overrides` 跨階處理、刪除按鈕硬編英文 `aria-label="Delete"` 補四語化，以及檢視「完全離線」文案精準度。
+- [ ] **統計與邊界細節清理**：`analytics.rs` 14 天窗口計算、`today_iso` 無效與未來紀錄計入總次數／總分鐘、`exercise_overrides` 跨階處理，以及檢視「完全離線」文案精準度。（註：刪除按鈕 `aria-label="Delete"` 已於 `v1.0.2` 完成四語化）
 
 ---
 
