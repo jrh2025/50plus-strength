@@ -9,28 +9,29 @@
 ## 一、正式版上架前：真機實測確認清單（不一定要改碼，發現問題再排入更新）
 
 - [x] **Android 9 實機驗證 `v1.0.1` 語音與舊 WebView CSP**：親友 Android 9 真機回報正常。（完成時間：2026-12-28 11:19）
-- [ ] **測試語音引導按鈕與切換預設引擎行為**：`v1.0.2` 已補 `onResume` 引擎重建與跳轉失敗提示，待 `v1.0.2` 發布後於實機確認。
+- [ ] **測試語音引導按鈕與切換預設引擎行為**：`v1.0.2` 已補 `onResume` 引擎重建與跳轉失敗提示，並已於 `2026-12-28 13:15` 發布生效；待實機確認「僅網路語音／僅粵語包」時是否正確顯示缺包提醒卡，以及切換系統預設 TTS 引擎返回 App 後是否自動重建生效。
 - [ ] **螢幕常亮與中斷行為**：跟練中確認螢幕不會自動休眠；測試來電或切換到其他 App 再返回後的表現。
 - [ ] **原生分享與相簿儲存**：確認完成證明圖卡（含暱稱與正確累計第 1 次）可順利儲存至相簿與分享至 LINE。
-- [ ] **SAF 備份匯出與匯入確認視窗**：實測匯出 JSON、挑選損壞檔（確認拒絕）與挑選正常檔（確認跳出預覽確認視窗）；`v1.0.2` 已修復 `cacheDir/backups` 分享 fallback 路徑。
+- [ ] **SAF 備份匯出與匯入確認視窗**：實測匯出 JSON、挑選損壞檔（確認拒絕）與挑選正常檔（確認跳出預覽確認視窗）；`v1.0.2` 已修復 `cacheDir/backups` 分享 fallback 路徑，待無 DocumentsUI 裝置實測。
+- [ ] **本機音樂異常回報與 `v1.0.1 → v1.0.2` 覆蓋升級確認**：實測本機音樂檔被刪除／權限失效時播放鈕是否即時重置，並確認測試人員由 `v1.0.1` 升級至 `v1.0.2` 後紀錄／暱稱／偏好完整保留。
 - [ ] **確認測試名單信箱拼字**：確認親友名單中「簡梅卿」的信箱拼字是否正確，必要時於 Play Console 修正。
-- [ ] **追蹤 Google Play `v1.0.1` 審查通過與 14 天期滿**：確認 `1000001 (1.0.1)` 由「審查中」轉為發布生效，並持續追蹤滿 14 天後申請正式版權限。
+- [ ] **追蹤 14 天封閉測試期滿申請正式版**：`v1.0.1`（12/25 12:15）與 `v1.0.2`（12/28 13:15）均已發布生效；截至 `2026-12-28` 已達 **12 名測試人員持續參加測試 6 天**，持續追蹤滿 14 天後申請正式版權限。
 
 ---
 
 ## 二、已完成更新項目（`v1.0.2` / `versionCode = 1000002`）
 
-> 來源：`v1.0.1` 第二輪複測報告（2026-12-25）＋ 測試者小螢幕版面溢出回報（2026-12-28）。已完成本機驗證與正式簽章打包，待使用者確認後推送 GitHub 並上傳 Google Play 封閉測試。
+> 來源：`v1.0.1` 第二輪複測報告（2026-12-25）＋ 測試者小螢幕版面溢出回報（2026-12-28）＋ 第三輪測試報告 P1 補修（2026-12-28）。已同步推送 GitHub（commits `064cc0b`、`650ebe0`、`6a4f83d`），並已通過 Google Play 審查於 **`2026-12-28 13:15` 發布生效**。
 
-- [x] **【小螢幕與特大字體排版重構】根治個人暱稱欄位溢出並全面優化按鈕排版**：全域加 `overflow-x-clip` 與 `input/select/textarea { max-width: 100%; }`；`SettingsView.tsx` 暱稱輸入框補 `min-w-0 w-full flex-1` 與「清除」按鈕 `whitespace-nowrap shrink-0`、`字體大小` 格線調為 `text-xs px-1.5` 避免單字換行；`WorkoutPlayer.tsx` 將 3 鍵操作區重構為「主操作滿版大按鈕（`我做完這組了`、`準備好了`、`下一步`）＋ 次操作 2 欄均分」，頂部音訊按鈕改為緊湊直向圖示+文字排列（實測 `360×800` 特大字體 9 項檢查皆零水平溢出）。（完成時間：2026-12-28 11:41）
-- [x] **【新 Regression 必修】修正備份匯出分享 fallback 路徑不一致**：`MainActivity.kt`（L982）無 DocumentsUI 分享路徑已由 `cacheDir/exports` 改為 `cacheDir/backups`，對齊 `file_paths.xml`（APK 內 `res/8K.xml` 驗證僅含 `shared_cards/`、`backups/`）。（完成時間：2026-12-28 11:41）
-- [x] **TTS 網路語音排除端到端 ＋ 移除 `zh-HK` 粵語誤判 ＋ `onResume` 引擎重建**：`engine.voices` 非空且無離線語音時不再退回 `isLanguageAvailable` / `setLanguage` 誤判；自 `zh-TW` 候選與比對排除 `HK`/`MO`/`yue`；`onResume` 偵測 `tts_default_synth` 變更即重建 TTS 並重置 `triedGoogleFallback`；`installTtsData`/`openTtsSettings` 改先以 `resolveActivity` 檢查並誠實回傳布林，失敗時顯示四語引導提示（`set_tts_open_failed`），並補 `visibilitychange` 與 1.2s／3s 狀態刷新。（完成時間：2026-12-28 11:41）
-- [x] **備份匯入改以裝置當日 `today_iso` 驗證未來日期**：新增 `validate_backup_json_with_today`（Rust 核心與 WASM 橋接），同步限制 `exported_at`、`workout_logs[*].date_iso` 與 `joint_feedback[*].date_iso` 不得超過 `today_iso + 2 天`（實測偽造 2100/2099 備份成功拒絕）。（完成時間：2026-12-28 11:41）
-- [x] **關節「略過此動作」改跳過同動作剩餘全部組數**：修正 `WorkoutPlayer.tsx` 濾掉後續同 `exercise_id` 所有步驟（含 `side_switch`）並清理開頭／連續／緩和前殘留休息步；基礎版關節面板改用 `player_joint_modal_desc_basic` 移除誤導的「改做保護版」字樣（實測略過「椅子坐站」後步驟 25 → 22，後續 19 步均未重現）。（完成時間：2026-12-28 11:41）
-- [x] **關節保護卡過濾與 `MediaPlayer` 錯誤回呼**：`TodayView.tsx` 與 `App.tsx` 過濾已降階／同 ID 項目避免寫入無效 override；`MainActivity.kt` `playLocalMusic` 錯誤與不合法 URI 一律回呼 `__onAndroidMusicError`，同步更新 `nativeBridge.ts` 與 `musicPlayer.ts` 重置播放狀態。（完成時間：2026-12-28 11:41）
-- [x] **刪除按鈕 `aria-label` 四語化與版本號升至 `v1.0.2`**：`HistoryView.tsx` 刪除按鈕改用 `t("hist_delete_ok")`；更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`ui.ts`（301 keys 四語完全對齊）、`README.md`，並完成簽章 AAB／APK 打包與 16 KB 對齊驗證。（完成時間：2026-12-28 11:41）
+- [x] **【小螢幕與特大字體排版重構】根治個人暱稱欄位溢出並全面優化按鈕排版**：全域加 `overflow-x-clip` 與 `input/select/textarea { max-width: 100%; }`；`SettingsView.tsx` 暱稱輸入框補 `min-w-0 w-full flex-1` 與「清除」按鈕 `whitespace-nowrap shrink-0`、`字體大小` 格線調為 `text-xs px-1.5` 避免單字換行；`WorkoutPlayer.tsx` 將 3 鍵操作區重構為「主操作滿版大按鈕（`我做完這組了`、`準備好了`、`下一步`）＋ 次操作 2 欄均分」，頂部音訊按鈕改為緊湊直向圖示+文字排列（實測 `360×800` 特大字體 9 項檢查皆零水平溢出）。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **【新 Regression 必修】修正備份匯出分享 fallback 路徑不一致**：`MainActivity.kt`（L982）無 DocumentsUI 分享路徑已由 `cacheDir/exports` 改為 `cacheDir/backups`，對齊 `file_paths.xml`（APK 內 `res/8K.xml` 驗證僅含 `shared_cards/`、`backups/`）。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **TTS 網路語音排除端到端 ＋ 移除 `zh-HK` 粵語誤判 ＋ `onResume` 引擎重建**：`engine.voices` 非空且無離線語音時不再退回 `isLanguageAvailable` / `setLanguage` 誤判；自 `zh-TW` 候選與比對排除 `HK`/`MO`/`yue`；`onResume` 偵測 `tts_default_synth` 變更即重建 TTS 並重置 `triedGoogleFallback`；`installTtsData`/`openTtsSettings` 改先以 `resolveActivity` 檢查並誠實回傳布林，失敗時顯示四語引導提示（`set_tts_open_failed`），並補 `visibilitychange` 與 1.2s／3s 狀態刷新。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **備份匯入改以裝置當日 `today_iso` 驗證未來日期**：新增 `validate_backup_json_with_today`（Rust 核心與 WASM 橋接），同步限制 `exported_at`、`workout_logs[*].date_iso` 與 `joint_feedback[*].date_iso` 不得超過 `today_iso + 2 天`（實測偽造 2100/2099 備份成功拒絕）。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **關節「略過此動作」改跳過同動作剩餘全部組數**：修正 `WorkoutPlayer.tsx` 濾掉後續同 `exercise_id` 所有步驟（含 `side_switch`）並清理開頭／連續／緩和前殘留休息步；基礎版關節面板改用 `player_joint_modal_desc_basic` 移除誤導的「改做保護版」字樣（實測略過「椅子坐站」後步驟 25 → 22，後續 19 步均未重現）。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **關節保護卡過濾與 `MediaPlayer` 錯誤回呼**：`TodayView.tsx` 與 `App.tsx` 過濾已降階／同 ID 項目避免寫入無效 override；`MainActivity.kt` `playLocalMusic` 錯誤與不合法 URI 一律回呼 `__onAndroidMusicError`，同步更新 `nativeBridge.ts` 與 `musicPlayer.ts` 重置播放狀態。（完成時間：2026-12-28 11:41，commit `064cc0b`）
+- [x] **刪除按鈕 `aria-label` 四語化與版本號升至 `v1.0.2`**：`HistoryView.tsx` 刪除按鈕改用 `t("hist_delete_ok")`；更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`ui.ts`（301 keys 四語完全對齊）、`README.md`，並完成簽章 AAB／APK 打包與 16 KB 對齊驗證。（完成時間：2026-12-28 11:41，commit `064cc0b`）
 - [x] **補修第三輪複測 2 項 P1（維持 `v1.0.2` 重打包）**：`coachVoice.ts` 的 `installAndroidTtsData()`／`openAndroidTtsSettings()` 改回傳 `!== false`（端到端實測兩按鈕失敗皆顯示 `set_tts_open_failed`）；`SettingsView.tsx` 將字體大小與語音語速 3 格調為 `grid-cols-1 min-[360px]:grid-cols-3`（實測 `320×568` 特大字體全單行零換行、`360×800` 維持 3 欄）；重打包簽章 AAB／APK 驗證通過。（完成時間：2026-12-28 12:36，commit `650ebe0`）
-- [x] **上傳 `50plus-strength-v1.0.2.aab` 至 Google Play「封閉測試 - Alpha」並送交審查**：預覽 **0 錯誤、1 則警告**（未上傳原生偵錯符號檔），支援 `12,736` 款手機／`6,992` 款平板（0 流失），已送審並進入 **`審查中`**；前版 `1000001 (1.0.1)` 持續供應中，目前 **12 名測試人員持續參加測試 6 天**。（完成時間：2026-12-28 12:48）
+- [x] **上傳 `50plus-strength-v1.0.2.aab` 至 Google Play「封閉測試 - Alpha」並發布生效**：預覽 **0 錯誤、1 則警告**（未上傳原生偵錯符號檔），支援 `12,736` 款手機／`6,992` 款平板（0 流失）；`12:48` 送審並已通過審查於 **`2026-12-28 13:15` 發布生效（`可供所選測試人員使用`）**，目前 **12 名測試人員持續參加測試 6 天**。（完成時間：2026-12-28 13:15）
 
 ---
 
@@ -50,7 +51,8 @@
 - [ ] **偏好設定寫入佇列化**：改為函數式更新／序列化佇列，避免挑歌等非同步操作以舊狀態覆蓋期間剛變更的設定。
 - [ ] **課後彈窗與簡易打卡細節**：課後彈窗補「取消（不儲存）」出口；取消勾選已回報關節時同步移除誤報 feedback；散步未滿 1 分鐘完成時改記實際秒數；修正預覽其他星期時打卡的星期一致性。
 - [ ] **無障礙體驗補強**：次要控制項觸控目標加大至 ≥ 44px、彈窗補齊 `role="dialog"`／焦點鎖定／Esc 關閉、計時與提示補 `aria-live`、支援 `prefers-reduced-motion`、小螢幕／特大字體下將跟練「暫停／下一步」固定於底部免捲動。
-- [ ] **前端瘦身與自動化測試**：將 Vite 主 JS chunk（目前約 `513 KB`）做 code-splitting，並補上前端 smoke test／E2E 自動化測試。
+- [ ] **前端瘦身與自動化測試**：將 Vite 主 JS chunk（目前約 `518 KB`，gzip `155 KB`）做 code-splitting，並補上前端 smoke test／E2E 自動化測試（固定納入 `320×568 + xlarge` 版面驗收基準）。
+- [ ] **TTS 空語音清單引擎弱提示與啟動失敗回報**：第三輪報告 P2——`engine.voices` 為空的極舊引擎仍會退回 `isLanguageAvailable`（可考慮加弱提示），以及原生 `startActivity` 非同步失敗的回報機制。
 - [ ] **上傳原生 `.so` 偵錯符號檔**：隨下次 AAB 更新一併附上 symbols，消除 Play Console 的 1 則非阻擋警告。
 - [ ] **清理文件性過期註解**：更新 `crates/workout-wasm/src/lib.rs` 與 `catalog.rs` 內少數仍寫著「20 項動作」的註解。
 - [ ] **CSP 次要指令與原生橋接防護**：補 `base-uri 'self'`、`form-action 'self'`（及 PWA 版 CSP）、`playTone` `freqHz` clamp 與橋接字串長度上限。
